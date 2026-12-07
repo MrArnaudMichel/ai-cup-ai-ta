@@ -1,0 +1,9 @@
+[project]
+name = "hw8"
+version = "0.1.0"
+requires-python = ">=3.15"
+dependencies = [
+    "requests>=2.34.2",
+    "scikit-learn>=1.9.1",
+    "streamlit>=1.68.0",
+]
