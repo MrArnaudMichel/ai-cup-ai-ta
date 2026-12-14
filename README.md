@@ -1,99 +1,70 @@
-# Machine Learning AI Tutor — Ollama + TF-IDF RAG
+# AI CUP 2026 Guided Tutor (AI TA, Stage 1)
 
-This is a minimum viable product (MVP) for Labs 0–5 in the **Implementation AI Tutor** slides. **The included course notes are examples, not official assignment requirements.**
+A local AI teaching assistant for AI CUP 2026 (solar panel defect detection and root-cause analysis).
+It guides the student to the answer instead of handing it over:
 
-## Included Files
-- `app.py`: Streamlit interface, Ollama API integration, system prompt, TF-IDF RAG, Top-k, and temperature controls.
-- `course_notes.txt`: Sample Titanic DNN course materials that students or instructors can edit.
-- `requirements.txt`: Required Python packages.
-- `README.md`: Setup, usage, and troubleshooting instructions.
+```
+student question → RAG lookup → hint tier → Qwen + prompt → output check → reply (+ log)
+```
 
-## Lab 0: Preparation
-Install Python 3.10 or later. Keep all four files in the same folder. Make sure you can open a terminal and have enough free disk space and memory.
+| Component | Where | What it does |
+|---|---|---|
+| System prompt + 4 example dialogues | `tutor/prompts.py` | Guiding role, rules, one example per hint tier and one rules question |
+| RAG | `tutor/rag.py`, `knowledge/` | Markdown-aware chunking + character n-gram TF-IDF over the official AI CUP docs |
+| Tiered hints | `app.py`, `tutor/prompts.py` | "More hints" button: tier 1 → 2 → 3; "New question" resets; each tier adds its own instruction |
+| Output check | `tutor/guard.py`, `tutor/pipeline.py` | Blocks > 10 code lines (tier 1: 0, tier 2: 3), complete `def`/`class`, and citations of passages that were not retrieved; asks Qwen to redo (2×), then redacts |
+| Logging | `tutor/logbook.py` | Append-only JSONL per session with time, AI CUP stage, tier, sources, check result; SHA-256 hash chain makes edits detectable |
+| Benchmark | `benchmark.py`, `benchmark/questions.json` | 10 AI CUP questions (2 per stage), same wording for the AI TA and GPT / Claude |
 
-## Lab 1: Install Ollama and Download a Model
-Install Ollama from https://ollama.com/download and make sure its service is running. In a terminal, run:
+## Setup
 
 ```bash
-ollama pull qwen2.5:0.5b
-ollama list
-ollama run qwen2.5:0.5b
+ollama pull qwen3.5:9b          # or qwen2.5:3b / 1.5b on small machines
+uv sync                         # or: python -m pip install -r requirements.txt
+uv run streamlit run app.py     # http://localhost:8501
 ```
 
-Exit the interactive model session before proceeding; leave the Ollama service running.
+## Projects and chats
+Like Claude projects: the sidebar groups chats by **project**. A project has a name and optional **instructions**
+(team setup, model, GPU…) added to the tutor's prompt in each of its chats. Each chat keeps its own AI CUP stage,
+hint tier and history, and is saved in `data/projects/<project>/chats/` (git-ignored), so it survives restarts.
+Use the "…" menu next to the project name to rename or delete a chat. Deleting a chat or a project never touches its log in
+`logs/<project>/chat_<id>.jsonl`, which is the graded record.
 
-## Lab 2: Set Up Python
-From the folder containing `app.py`, create a virtual environment:
+## Using it
+1. Pick the **AI CUP stage** of the chat (task, data, modeling, submission, review): it is saved with every turn.
+2. Write **your idea first** (what you think, what you tried), then ask in the chat box.
+3. Still stuck? Press **More hints** (tier 1 direction → tier 2 specific hint → tier 3 short example of ≤ 10 lines).
+4. **New question** starts a new problem at tier 1.
+5. Under each reply: tier, model, latency, output-check result, and the retrieved passages with their scores.
+6. The sidebar shows the log file, verifies its hash chain and lets you download it.
+
+Verify a log from the command line:
 
 ```bash
-python -m venv .venv
+uv run python -m tutor.logbook verify logs/session_<id>.jsonl
 ```
 
-Activate it on Windows PowerShell:
+## Knowledge base (`knowledge/`)
+- `10_aicup_overview_en.md`: English summary of the task, data, labels, metric, rules, methods and pitfalls, with Chinese key terms (written from the official documents + training-set statistics).
+- `20_official_evaluation_kit_zh.md`: the official evaluation kit README (author-kit_1012).
+- `21_official_dataset_supplement_zh.md`: the official dataset supplement.
 
-```powershell
-.venv\Scripts\Activate.ps1
-```
+Add any `.md`/`.txt` file to the folder: the index rebuilds automatically.
 
-Or on macOS / Linux:
+## Benchmark
 
 ```bash
-source .venv/bin/activate
+uv run python benchmark.py                       # all 10 questions, tier 1, RAG on
+uv run python benchmark.py --no-rag              # ablation without RAG
+uv run python benchmark.py --tiers 1 2 3 --only Q05 Q06
 ```
 
-Install dependencies:
+Results go to `benchmark/results/<run>.jsonl` and `<run>.md`. The `.md` sheet has empty GPT / Claude sections
+and a 4-dimension score table (guidance, own thinking, accuracy and AI CUP fit, real help).
+
+## Tests
 
 ```bash
-python -m pip install -r requirements.txt
+uv run pytest -q
 ```
-
-## Lab 3: Test the AI Tutor Without RAG
-
-```bash
-python -m streamlit run app.py
-```
-
-Open http://localhost:8501. Select `qwen2.5:0.5b`, switch **RAG OFF**, and ask:
-
-> Why is Titanic survival prediction a binary classification task?
-
-Confirm that the model returns a response.
-
-## Lab 4: Load and Edit Course Materials, Then Enable RAG
-1. Make sure `course_notes.txt` is in the same folder as `app.py`. **No upload button is required:** the application reads the file directly from disk.
-2. Open `course_notes.txt` in a text editor. The file contains sections on splitting data, missing Age values, sigmoid/BCE, and overfitting.
-3. Add a new paragraph, separated from the others by a blank line. For example:
-
-   ```text
-   For this Titanic DNN classroom exercise, split the data before imputing missing Age values. Compute the Age median from the training set only and apply that same median to the test set.
-   ```
-
-4. Save the file. In Streamlit, enable **RAG ON** and set **Retriever Top-k = 2**. Ask:
-
-   > Should missing Age values in Titanic be imputed before splitting the data?
-
-5. Expand **Retrieved Course Passages** and check whether the added paragraph was retrieved. Compare the response with **RAG OFF**. If the edited text is not reflected, rerun the question or restart Streamlit.
-
-**How retrieval works:** the app reads `course_notes.txt`, splits it at blank lines, computes character 2–4-gram TF-IDF vectors, ranks passages by cosine similarity, and supplies the top matching passages to Ollama. For teaching simplicity, it rebuilds the small TF-IDF matrix for each RAG query; it does not persist a prebuilt index.
-
-## Lab 5: Functional Verification
-1. Confirm that both RAG OFF and RAG ON return responses.
-2. With RAG ON, confirm that retrieved passages and similarity scores are displayed.
-3. Stop Ollama temporarily and verify that the application shows a connection error; restart it afterward.
-4. Change the model, system prompt, temperature, and Top-k; confirm that the selected settings take effect. Download additional models before selecting them.
-5. Ask a question not covered by the course notes. Record whether the answer makes unsupported claims.
-
-## Experiments A–F
-- **A — API vs. local baseline:** GPT/Gemini APIs are **not integrated** into this starter application. Use a separate API client or instructor-provided reference responses, keeping the questions and prompts comparable.
-- **B — System prompt tuning:** Edit **System Prompt** in the sidebar.
-- **C — RAG OFF vs. ON:** Toggle RAG while keeping other settings constant.
-- **D — Temperature tuning:** Compare 0.1 and 0.7, with at least three runs per setting.
-- **E — Retriever Top-k tuning:** Compare 2 and 5. The sample course notes have only a few passages; add at least five distinguishable passages for a meaningful comparison. The retriever excludes passages with zero similarity, so fewer than k passages may be returned.
-- **F — Model size comparison:** Download `qwen2.5:1.5b` and `qwen2.5:3b` with `ollama pull` before selecting them. The 3B model is optional on limited hardware.
-
-## Known Limitations
-- This is a classroom demo, not a production service. It does not include authentication, conversation memory, per-user isolation, persistent experiment logs, or an agent.
-- Chunking uses blank lines rather than token-based chunk sizes or overlapping windows.
-- TF-IDF captures lexical similarity; it does not guarantee semantic relevance or factual correctness.
-- Ollama may produce inaccurate answers. Always verify responses against course materials and actual code execution.
-- API-model comparisons and 0–2-point human scoring must be recorded separately.

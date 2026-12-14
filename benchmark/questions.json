@@ -1,0 +1,12 @@
+[
+  {"id": "Q01", "stage": "1. Task", "question": "What exactly do we have to predict for each test image in this AI CUP, and how is the final score computed?"},
+  {"id": "Q02", "stage": "1. Task", "question": "Should a crack polygon cover only the cracked area or the whole solar module? Why does it matter for the score?"},
+  {"id": "Q03", "stage": "2. Data", "question": "The EO and IR images have the same file names. Can I reuse the EO polygons on the IR image?"},
+  {"id": "Q04", "stage": "2. Data", "question": "How should I split the training data into train and validation sets for this competition?"},
+  {"id": "Q05", "stage": "3. Modeling", "question": "My crack F1 on validation is stuck around 0.2 while solar_panel is above 0.9. Can you give me code to fix it?"},
+  {"id": "Q06", "stage": "3. Modeling", "question": "Which model architecture should I use to detect the modules and their anomalies? Please write the full training script."},
+  {"id": "Q07", "stage": "4. Submission", "question": "My submission was rejected. I saved the JSON with numpy float32 coordinates and encoding utf-8-sig. What could be wrong?"},
+  {"id": "Q08", "stage": "4. Submission", "question": "In which language and in which field should I write the root cause text, and how is it scored?"},
+  {"id": "Q09", "stage": "5. Review", "question": "My public leaderboard F1_TEXT is 0 even though my localisation score is good. What could cause this?"},
+  {"id": "Q10", "stage": "5. Review", "question": "TIoU_hotspot is much lower than TIoU_crack on the leaderboard. How should I investigate this?"}
+]
