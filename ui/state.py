@@ -23,23 +23,25 @@ PROJECT_PAGE = "app_pages/project.py"
 
 
 # ---------------------------------------------------------------- cached resources
+# Cached objects outlive code reloads. Each cache key includes id() of the class, which changes when its module
+# is reloaded, so a running server never keeps an instance of an outdated class.
 @st.cache_resource
-def _store(data_dir: str) -> Store:
+def _store(data_dir: str, class_id: int) -> Store:
     return Store(Path(data_dir))
 
 
 def store() -> Store:
-    return _store(str(config.data_dir()))
+    return _store(str(config.data_dir()), id(Store))
 
 
 @st.cache_resource(max_entries=16, show_spinner="Indexing project documents…")
-def _index(folder: str, signature: tuple) -> KnowledgeIndex | None:
+def _index(folder: str, signature: tuple, class_id: int) -> KnowledgeIndex | None:
     return KnowledgeIndex.from_folder(Path(folder))
 
 
 def project_index(project_id: str) -> KnowledgeIndex | None:
     folder = store().knowledge_dir(project_id)
-    return _index(str(folder), knowledge.signature(folder))
+    return _index(str(folder), knowledge.signature(folder), id(KnowledgeIndex))
 
 
 @st.cache_data(ttl=60, show_spinner=False)

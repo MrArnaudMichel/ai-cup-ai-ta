@@ -123,3 +123,20 @@ def test_rejected_document_is_reported_on_the_page(app):
     button(at, "Add to project").click().run()
     assert not at.exception
     assert any("No text found" in e.value for e in at.error)
+
+
+def test_cached_store_follows_code_reloads(app):
+    """A running server reloads edited modules: the cached store must not keep an instance of the old class."""
+    import importlib
+
+    import tutor.store
+    import ui.state
+
+    at, _ = app
+    old_class = tutor.store.Store
+    importlib.reload(tutor.store)
+    importlib.reload(ui.state)
+    at.run()
+    assert not at.exception
+    assert tutor.store.Store is not old_class
+    assert type(ui.state.store()) is tutor.store.Store
