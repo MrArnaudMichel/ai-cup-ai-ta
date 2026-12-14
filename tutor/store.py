@@ -107,6 +107,11 @@ class Store:
         chats = [_read(p) for p in (self.root / project_id / "chats").glob("*.json")]
         return sorted(chats, key=lambda c: c["updated"], reverse=True)
 
+    def list_all_chats(self) -> list[dict]:
+        """Chats of every project, most recently updated first (the "Recents" and "Chats" views)."""
+        chats = [_read(p) for p in self.root.glob("*/chats/*.json")]
+        return sorted(chats, key=lambda c: c["updated"], reverse=True)
+
     def load_chat(self, project_id: str, chat_id: str) -> dict:
         return _read(self.root / project_id / "chats" / f"{chat_id}.json")
 

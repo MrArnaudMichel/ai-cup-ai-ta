@@ -58,8 +58,7 @@ def new_project():
     if st.button("Create project", type="primary", disabled=not name.strip()):
         project = state.store().create_project(name, template, instructions)
         _add_uploads(project["id"], files)
-        state.open_project(project["id"])
-        st.rerun()
+        state.go_to_project(project["id"])
 
 
 @st.dialog("Project settings", width="large")
@@ -137,8 +136,8 @@ def project_settings(project: dict):
         confirm = st.checkbox(f"I want to delete {project['name']}")
         if st.button("Delete project", icon=":material/delete:", disabled=not confirm):
             store.delete_project(project["id"])
-            st.session_state.pop("project_id", None)
-            st.rerun()
+            st.session_state.pop("project_id", None)  # state.init() opens another chat
+            st.switch_page(state.PROJECTS_PAGE)
 
 
 @st.dialog("Rename chat")
@@ -158,5 +157,5 @@ def delete_chat():
     st.caption("Its log file stays in logs/ (append-only record).")
     if st.button("Delete", type="primary", icon=":material/delete:"):
         state.store().delete_chat(chat["project_id"], chat["id"])
-        state.open_latest_chat(chat["project_id"])
+        state.new_chat(chat["project_id"])
         st.rerun()

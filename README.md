@@ -32,12 +32,15 @@ other course or project.
 
 ## Using it
 
-1. Pick a project in the sidebar, or create one: give it a name, instructions (what the tutor should know: the course,
-   your tools, the rules), and documents. Everything can be edited later in **Settings**.
-2. Pick the stage you are working on (each project defines its own stages).
-3. Write **your idea first**, then ask. If you are still stuck, press **More hints**.
-4. Under each reply: tier, model, latency, output-check result and the sources used.
-5. The **Conversation log** section verifies the chat's hash chain and downloads the log.
+The interface follows Claude's:
+
+- **Sidebar**: *New chat*, **Chats** (every conversation, searchable), **Projects**, your **Recents**, and the model
+  settings at the bottom.
+- **Projects** page: one card per project. Open a card to see its chats and, on the right, its instructions, documents
+  and stages (**Edit** changes them). Type in the box at the bottom to start a chat in that project.
+- **Chat** page: the breadcrumb shows *Project / Chat*. A new chat lets you pick its project. Pick the stage you are
+  working on, write **your idea first** in the bar above the input, then ask. Still stuck? **More hints**.
+  Under each reply: tier, model, latency, output-check result and sources. **Log** verifies and downloads the chat's log.
 
 Verify a log from the command line:
 
@@ -74,8 +77,9 @@ Results go to `benchmark/results/<run>.jsonl` and `<run>.md`. The `.md` sheet ha
 ## Project layout
 
 ```
-app.py              Streamlit entry point: page layout only
-ui/                 state and navigation, dialogs, chat rendering and turns
+app.py              Streamlit entry point: navigation, sidebar, then the current page
+app_pages/          chat, chats, projects, project
+ui/                 state and navigation, sidebar, dialogs, chat rendering and turns
 tutor/              everything that does not need Streamlit
   pipeline.py         one turn: RAG → prompt → model → output check → redo
   prompts.py          guiding rules, default example dialogues, tier instructions
@@ -96,7 +100,7 @@ logs/               conversation logs
 ## Development
 
 ```bash
-uv run pytest            # 39 tests, no Ollama needed
+uv run pytest            # 40 tests, no Ollama needed
 uv run ruff check .      # lint
 uv run ruff format .     # format
 uv run ty check          # types

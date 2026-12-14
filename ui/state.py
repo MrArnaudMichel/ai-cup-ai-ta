@@ -1,14 +1,28 @@
-"""Shared resources, session state and navigation callbacks of the Streamlit app."""
+"""Shared resources, session state and navigation of the Streamlit app.
+
+Session state:
+    project_id     project of the open chat (and of the next new chat)
+    chat           the open chat (a dict, saved by the store after each turn)
+    view_project   project shown on the project page
+    pending        first question typed on a project page, answered when the chat page opens
+"""
 
 from pathlib import Path
 
 import streamlit as st
 
 from tutor import config, knowledge, llm, logbook
+from tutor.pipeline import ModelSettings
 from tutor.rag import KnowledgeIndex
 from tutor.store import Store
 
+CHAT_PAGE = "app_pages/chat.py"
+CHATS_PAGE = "app_pages/chats.py"
+PROJECTS_PAGE = "app_pages/projects.py"
+PROJECT_PAGE = "app_pages/project.py"
 
+
+# ---------------------------------------------------------------- cached resources
 @st.cache_resource
 def _store(data_dir: str) -> Store:
     return Store(Path(data_dir))
@@ -38,6 +52,18 @@ def model_thinks(model: str) -> bool:
     return llm.supports_thinking(model)
 
 
+def model_settings() -> ModelSettings:
+    """Settings chosen in the sidebar's Model section (widget keys model, top_k, temperature)."""
+    ss = st.session_state
+    model = ss.get("model") or config.DEFAULT_MODEL
+    try:
+        think = False if model_thinks(model) else None
+    except Exception:  # Ollama unreachable: the turn itself will report it
+        think = None
+    return ModelSettings(model=model, temperature=ss.get("temperature", 0.2), top_k=ss.get("top_k", 4), think=think)
+
+
+# ---------------------------------------------------------------- small helpers
 def log_path(chat: dict) -> Path:
     return config.log_dir() / chat["project_id"] / f"chat_{chat['id']}.jsonl"
 
@@ -50,45 +76,51 @@ def stages_of(project: dict) -> list[str]:
     return project.get("stages") or ["General"]
 
 
-# ---------------------------------------------------------------- navigation (used as on_click callbacks)
-def open_latest_chat(project_id: str):
-    chats = store().list_chats(project_id)
-    if chats:
-        st.session_state.chat = chats[0]
-    else:
-        st.session_state.chat = store().new_chat(project_id, stages_of(store().get_project(project_id))[0])
+def project_summary(project: dict, limit: int = 140) -> str:
+    """First line of the instructions, for project cards."""
+    first = next((line.strip() for line in project["instructions"].splitlines() if line.strip()), "")
+    if not first:
+        return "No instructions yet."
+    return first if len(first) <= limit else first[: limit - 1].rstrip() + "…"
 
 
-def open_project(project_id: str):
+def when(timestamp: str) -> str:
+    return timestamp[:16].replace("T", " ")
+
+
+# ---------------------------------------------------------------- navigation
+def new_chat(project_id: str | None = None):
+    """Open an empty chat (saved on its first message) in the given or current project."""
+    project_id = project_id or st.session_state.project_id
     st.session_state.project_id = project_id
-    open_latest_chat(project_id)
+    st.session_state.chat = store().new_chat(project_id, stages_of(store().get_project(project_id))[0])
 
 
-def open_chat(chat_id: str):
-    st.session_state.chat = store().load_chat(st.session_state.project_id, chat_id)
+def open_chat(chat: dict):
+    st.session_state.project_id = chat["project_id"]
+    st.session_state.chat = store().load_chat(chat["project_id"], chat["id"])
 
 
-def start_new_chat():
-    chat = st.session_state.chat
-    if chat["messages"]:  # an empty chat simply stays open
-        st.session_state.chat = store().new_chat(st.session_state.project_id, chat["stage"])
+def go_to_chat(chat: dict):
+    open_chat(chat)
+    st.switch_page(CHAT_PAGE)
 
 
-def switch_project(widget_key: str):
-    open_project(st.session_state[widget_key])
-
-
-def set_stage(widget_key: str):
-    chat = st.session_state.chat
-    chat["stage"] = st.session_state[widget_key]
-    if chat["messages"]:
-        store().save_chat(chat)
+def go_to_project(project_id: str):
+    st.session_state.view_project = project_id
+    st.switch_page(PROJECT_PAGE)
 
 
 def init():
     ss = st.session_state
-    projects = {p["id"]: p for p in store().list_projects()}
+    projects = [p["id"] for p in store().list_projects()]
     if ss.get("project_id") not in projects:  # first visit, or the project was deleted meanwhile
-        open_project(next(iter(projects)))
+        recent = store().list_all_chats()
+        if recent:
+            open_chat(recent[0])
+        else:
+            new_chat(projects[0])
+    if ss.get("view_project") not in projects:
+        ss.view_project = ss.project_id
     if ss.pop("clear_idea", False):
         ss.idea = ""
