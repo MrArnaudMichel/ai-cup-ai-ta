@@ -48,3 +48,11 @@ def test_project_setup_and_documents_reach_the_model(fake_chat):
 def test_generic_prompt_without_project_setup():
     prompt = build_system_prompt(1, "1. Understand")
     assert "general programming" in prompt and "Example 1" in prompt and "TIER 1" in prompt
+
+
+def test_reply_language_is_set_by_code(fake_chat):
+    fake = fake_chat("What have you tried?")
+    run_turn("What exactly do we have to predict?", settings=SETTINGS, tier=1, stage="Task", index=None)
+    run_turn("提交檔要用什麼格式？", settings=SETTINGS, tier=1, stage="Task", index=None)
+    assert fake.calls[0][-1]["content"].endswith("Reply in English.")
+    assert fake.calls[1][-1]["content"].endswith("Reply in Traditional Chinese.")

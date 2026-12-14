@@ -96,7 +96,7 @@ logs/               conversation logs
 ## Development
 
 ```bash
-uv run pytest            # 38 tests, no Ollama needed
+uv run pytest            # 39 tests, no Ollama needed
 uv run ruff check .      # lint
 uv run ruff format .     # format
 uv run ty check          # types

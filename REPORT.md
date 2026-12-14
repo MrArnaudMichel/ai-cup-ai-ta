@@ -75,8 +75,10 @@ the same guided tutor for any other course.
 | A question in English about "Traditional Chinese reasons" was answered in Chinese | Stronger rule: reply in the language of the question even if the documents are Chinese |
 | The citation check blocked a valid citation from the previous turn of the same problem (found in a real session) | Passages retrieved earlier for the same problem are also allowed |
 | qwen3.5 "thinks" before answering (slow) | Detect the `thinking` capability with `/api/show` and send `think: false` |
+| After making the prompt generic, English questions about AI CUP were answered in Chinese again (benchmark Q01, Q02) | The reply language is now decided by code (CJK characters in the question or not) and stated right before the question |
 | Chats of different topics were mixed in one session | Projects and persistent chats, each with its own stage, tier and history |
 | The tutor only worked for AI CUP | Generic guiding rules; AI CUP moved to a template; per-project documents and settings |
+| Qwen sometimes misquotes a number from a retrieved passage (Q01: "2–10 vertices" instead of 2–100) | Not solved: retrieval gives the right passage but the small model copies it imperfectly; to discuss in the Stage 2 analysis |
 | Tier 1 replies sometimes still name a concrete technique | Not fully solved by the prompt; a possible improvement is a content-aware check (2nd model call) |
 
 ## 5. Benchmark (for the comparison with GPT / Claude)
