@@ -5,6 +5,7 @@ breaks the chain and `verify()` reports it. The app only ever opens log files in
 
     python -m tutor.logbook verify logs/<file>.jsonl
 """
+
 import hashlib
 import json
 import sys

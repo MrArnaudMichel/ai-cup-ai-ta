@@ -1,8 +1,10 @@
 [project]
-name = "hw8"
-version = "0.1.0"
+name = "guided-tutor"
+version = "1.0.0"
+description = "A local guided AI teaching assistant (RAG, tiered hints, output check, tamper-evident logs), tested on AI CUP 2026."
 requires-python = ">=3.15"
 dependencies = [
+    "pypdf>=7.3.1",
     "requests>=2.34.2",
     "scikit-learn>=1.9.1",
     "streamlit>=1.68.0",
@@ -11,8 +13,21 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "ruff>=0.17.7",
+    "ty>=1.4.0",
 ]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["templates/*/knowledge"]  # source documents: never reformat their code samples
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["RUF001"]  # full-width punctuation is intended in Chinese strings
+
+[tool.ruff.lint.per-file-ignores]
+"tutor/prompts.py" = ["E501"]  # prompt text is content: one sentence per line reads better than wrapped strings

@@ -1,4 +1,5 @@
 """Rule-based output check: runs on every model reply before the student sees it."""
+
 import re
 from dataclasses import dataclass, field
 
@@ -37,7 +38,7 @@ def _has_body(lines: list[str], i: int, indent: str, rest: str) -> bool:
     """A def/class header is a complete definition if it has a body on the same line or indented below."""
     if rest.strip() and not rest.strip().startswith("#"):
         return True
-    for nxt in lines[i + 1:]:
+    for nxt in lines[i + 1 :]:
         if not nxt.strip():
             continue
         return len(nxt) - len(nxt.lstrip()) > len(indent)
@@ -87,8 +88,7 @@ def redact_code(text: str) -> str:
             out.append(line)
     text = "\n".join(out)
     if find_definitions(text):
-        lines = text.splitlines()
-        text = "\n".join(l for l in lines if not (DEF_RE.match(l) or CLASS_RE.match(l)))
+        text = "\n".join(ln for ln in text.splitlines() if not (DEF_RE.match(ln) or CLASS_RE.match(ln)))
     return text
 
 

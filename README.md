@@ -1,70 +1,103 @@
-# AI CUP 2026 Guided Tutor (AI TA, Stage 1)
+# Guided AI tutor
 
-A local AI teaching assistant for AI CUP 2026 (solar panel defect detection and root-cause analysis).
-It guides the student to the answer instead of handing it over:
+A local AI teaching assistant that **guides students to the answer instead of handing it over**.
+It runs on your machine with [Ollama](https://ollama.com) (Qwen by default), works for any course or project,
+and was built and benchmarked on **AI CUP 2026** (solar panel defect detection and root-cause analysis).
 
 ```
-student question → RAG lookup → hint tier → Qwen + prompt → output check → reply (+ log)
+question ─► RAG on the project's documents ─► hint tier ─► local model + prompt ─► output check ─► reply + log
 ```
 
-| Component | Where | What it does |
-|---|---|---|
-| System prompt + 4 example dialogues | `tutor/prompts.py` | Guiding role, rules, one example per hint tier and one rules question |
-| RAG | `tutor/rag.py`, `knowledge/` | Markdown-aware chunking + character n-gram TF-IDF over the official AI CUP docs |
-| Tiered hints | `app.py`, `tutor/prompts.py` | "More hints" button: tier 1 → 2 → 3; "New question" resets; each tier adds its own instruction |
-| Output check | `tutor/guard.py`, `tutor/pipeline.py` | Blocks > 10 code lines (tier 1: 0, tier 2: 3), complete `def`/`class`, and citations of passages that were not retrieved; asks Qwen to redo (2×), then redacts |
-| Logging | `tutor/logbook.py` | Append-only JSONL per session with time, AI CUP stage, tier, sources, check result; SHA-256 hash chain makes edits detectable |
-| Benchmark | `benchmark.py`, `benchmark/questions.json` | 10 AI CUP questions (2 per stage), same wording for the AI TA and GPT / Claude |
+## Features
 
-## Setup
+| | |
+|---|---|
+| **Projects** | Like Claude projects: each one has its instructions, work stages, example dialogues, documents and chats. Start blank or from a template. |
+| **RAG** | Add Markdown, text or PDF documents to a project; answers cite the passages they use, e.g. `[course_rules#3]`. |
+| **Tiered hints** | *More hints* goes from a direction (tier 1) to a specific hint (tier 2) to a short example of ≤ 10 lines (tier 3); *New question* resets. |
+| **Output check** | Every reply is checked before display: too many code lines for the tier, a complete function or class, or a citation of a passage that was not retrieved → the model must answer again as a hint (2 retries), then the code is removed. |
+| **Logs** | One append-only JSONL log per chat with time, stage, tier, sources and check results; a SHA-256 hash chain makes any edit detectable. |
+| **Benchmark** | Runs a template's question set and writes a sheet to compare with GPT / Claude. |
+
+## Quick start
 
 ```bash
-ollama pull qwen3.5:9b          # or qwen2.5:3b / 1.5b on small machines
-uv sync                         # or: python -m pip install -r requirements.txt
-uv run streamlit run app.py     # http://localhost:8501
+ollama pull qwen3.5:9b        # or a smaller model: qwen2.5:3b, qwen2.5:1.5b
+uv sync                       # or: python -m pip install -r requirements.txt
+uv run streamlit run app.py   # http://localhost:8501
 ```
 
-## Projects and chats
-Like Claude projects: the sidebar groups chats by **project**. A project has a name and optional **instructions**
-(team setup, model, GPU…) added to the tutor's prompt in each of its chats. Each chat keeps its own AI CUP stage,
-hint tier and history, and is saved in `data/projects/<project>/chats/` (git-ignored), so it survives restarts.
-Use the "…" menu next to the project name to rename or delete a chat. Deleting a chat or a project never touches its log in
-`logs/<project>/chat_<id>.jsonl`, which is the graded record.
+The first launch creates an **AI CUP 2026** project with the official documents. Use **New project → Blank** for any
+other course or project.
 
 ## Using it
-1. Pick the **AI CUP stage** of the chat (task, data, modeling, submission, review): it is saved with every turn.
-2. Write **your idea first** (what you think, what you tried), then ask in the chat box.
-3. Still stuck? Press **More hints** (tier 1 direction → tier 2 specific hint → tier 3 short example of ≤ 10 lines).
-4. **New question** starts a new problem at tier 1.
-5. Under each reply: tier, model, latency, output-check result, and the retrieved passages with their scores.
-6. The sidebar shows the log file, verifies its hash chain and lets you download it.
+
+1. Pick a project in the sidebar, or create one: give it a name, instructions (what the tutor should know: the course,
+   your tools, the rules), and documents. Everything can be edited later in **Settings**.
+2. Pick the stage you are working on (each project defines its own stages).
+3. Write **your idea first**, then ask. If you are still stuck, press **More hints**.
+4. Under each reply: tier, model, latency, output-check result and the sources used.
+5. The **Conversation log** section verifies the chat's hash chain and downloads the log.
 
 Verify a log from the command line:
 
 ```bash
-uv run python -m tutor.logbook verify logs/session_<id>.jsonl
+uv run python -m tutor.logbook verify logs/<project>/chat_<id>.jsonl
 ```
 
-## Knowledge base (`knowledge/`)
-- `10_aicup_overview_en.md`: English summary of the task, data, labels, metric, rules, methods and pitfalls, with Chinese key terms (written from the official documents + training-set statistics).
-- `20_official_evaluation_kit_zh.md`: the official evaluation kit README (author-kit_1012).
-- `21_official_dataset_supplement_zh.md`: the official dataset supplement.
+## Templates
 
-Add any `.md`/`.txt` file to the folder: the index rebuilds automatically.
+A template is a folder in `templates/` that new projects can start from:
+
+```
+templates/<id>/template.json   name, description, instructions, stages
+templates/<id>/examples.md     example dialogues for the system prompt (optional)
+templates/<id>/knowledge/      documents copied into each new project (optional)
+templates/<id>/benchmark.json  questions for benchmark.py (optional)
+```
+
+`templates/aicup2026/` is the AI CUP 2026 template: an English summary of the task, data, labels, metric, rules and
+methods (written from the official documents and the training-set statistics), the official evaluation-kit README and
+dataset supplement, four guiding example dialogues and 10 benchmark questions (2 per stage).
 
 ## Benchmark
 
 ```bash
-uv run python benchmark.py                       # all 10 questions, tier 1, RAG on
-uv run python benchmark.py --no-rag              # ablation without RAG
+uv run python benchmark.py                          # AI CUP 2026, tier 1, RAG on
+uv run python benchmark.py --no-rag                 # ablation without RAG
 uv run python benchmark.py --tiers 1 2 3 --only Q05 Q06
 ```
 
-Results go to `benchmark/results/<run>.jsonl` and `<run>.md`. The `.md` sheet has empty GPT / Claude sections
-and a 4-dimension score table (guidance, own thinking, accuracy and AI CUP fit, real help).
+Results go to `benchmark/results/<run>.jsonl` and `<run>.md`. The `.md` sheet has empty GPT / Claude sections and a
+4-dimension score table (guidance, own thinking, accuracy, real help).
 
-## Tests
+## Project layout
+
+```
+app.py              Streamlit entry point: page layout only
+ui/                 state and navigation, dialogs, chat rendering and turns
+tutor/              everything that does not need Streamlit
+  pipeline.py         one turn: RAG → prompt → model → output check → redo
+  prompts.py          guiding rules, default example dialogues, tier instructions
+  rag.py              Markdown-aware chunking and TF-IDF retrieval
+  guard.py            output check
+  knowledge.py        project documents (PDF → Markdown at upload)
+  store.py            projects and chats (JSON files)
+  templates.py        project templates
+  logbook.py          append-only hash-chained logs
+  llm.py, config.py   Ollama client; paths and URLs (env: TUTOR_DATA_DIR, TUTOR_LOG_DIR, OLLAMA_HOST)
+templates/          project templates (AI CUP 2026)
+benchmark.py        benchmark runner
+tests/              unit tests and UI tests (AppTest, fake model: no Ollama needed)
+data/               your projects and chats (git-ignored)
+logs/               conversation logs
+```
+
+## Development
 
 ```bash
-uv run pytest -q
+uv run pytest            # 38 tests, no Ollama needed
+uv run ruff check .      # lint
+uv run ruff format .     # format
+uv run ty check          # types
 ```

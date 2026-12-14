@@ -1,4 +1,5 @@
-"""Markdown-aware chunking and TF-IDF retrieval over the AI CUP knowledge base."""
+"""Markdown-aware chunking and TF-IDF retrieval over a project's documents."""
+
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,9 +13,9 @@ MAX_CHARS = 1200  # long sections are split into paragraph windows of about this
 
 @dataclass
 class Chunk:
-    id: str        # e.g. "10_aicup_overview_en#7"
-    source: str    # file name
-    title: str     # heading path, e.g. "Submission format > Limits"
+    id: str  # "<file stem>#<n>", e.g. "course_rules#3": the citation id
+    source: str  # file name
+    title: str  # heading path, e.g. "Submission format > Limits"
     text: str
 
     @property
@@ -76,14 +77,12 @@ class KnowledgeIndex:
         self.matrix = self.vectorizer.fit_transform(f"{c.title}\n{c.text}" for c in chunks)
 
     @classmethod
-    def from_folder(cls, folder: Path) -> "KnowledgeIndex":
-        files = sorted(folder.glob("*.md")) + sorted(folder.glob("*.txt"))
-        if not files:
-            raise FileNotFoundError(f"No .md or .txt knowledge files in {folder}")
+    def from_folder(cls, folder: Path) -> KnowledgeIndex | None:
+        """Index every .md/.txt file of a folder; None when there is nothing to index (RAG is then off)."""
         chunks = []
-        for f in files:
+        for f in sorted(folder.glob("*.md")) + sorted(folder.glob("*.txt")):
             chunks += chunk_markdown(f.read_text(encoding="utf-8"), f.name)
-        return cls(chunks)
+        return cls(chunks) if chunks else None
 
     def search(self, query: str, k: int = 4, min_score: float = 0.05) -> list[tuple[Chunk, float]]:
         if not query.strip():

@@ -1,0 +1,6 @@
+{
+  "name": "AI CUP 2026",
+  "description": "Solar panel defect detection and root-cause analysis, with the official evaluation kit and dataset notes.",
+  "instructions": "This project is AI CUP 2026: solar panel defect detection and root-cause analysis.\nStudents predict one polygon per solar module on drone images (EO = visible/RGB, IR = thermal), label it solar_panel, crack (EO only) or hotspot (IR only), and write a Traditional Chinese `reason` for each anomaly.\nScore = 0.7 x F1_TIoU + 0.3 x F1_TEXT.\nAI CUP predictions must come from the student's own model: never suggest manual labelling or editing test results.",
+  "stages": ["1. Task", "2. Data", "3. Modeling", "4. Submission", "5. Review"]
+}
