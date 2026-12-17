@@ -16,7 +16,7 @@ def render():
     with st.sidebar:
         st.markdown("**:material/school: Guided AI tutor**")
         if st.button("New chat", icon=":material/edit_square:", width="stretch", key="sidebar_new_chat"):
-            state.new_chat()
+            state.new_chat(None)  # like Claude: a new chat has no project until you pick one
             st.switch_page(state.CHAT_PAGE)
         st.page_link(state.CHATS_PAGE, label="Chats", icon=":material/forum:", width="stretch")
         st.page_link(state.PROJECTS_PAGE, label="Projects", icon=":material/folder:", width="stretch")
@@ -28,7 +28,7 @@ def render():
             with st.container(gap=None):
                 for chat in recents:
                     label = chat["title"] or "Untitled"
-                    project = projects.get(chat["project_id"], {}).get("name", "")
+                    project = state.project_name(chat, projects) or "No project"
                     if st.button(
                         f"**{label}**" if chat["id"] == open_id else label,
                         type="tertiary",

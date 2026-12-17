@@ -1,7 +1,7 @@
 """Shared resources, session state and navigation of the Streamlit app.
 
 Session state:
-    project_id     project of the open chat (and of the next new chat)
+    project_id     project of the open chat, None for a chat without a project
     chat           the open chat (a dict, saved by the store after each turn)
     view_project   project shown on the project page
     pending        first question typed on a project page, answered when the chat page opens
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from tutor import config, knowledge, llm, logbook
+from tutor import config, knowledge, llm, logbook, prompts
 from tutor.pipeline import ModelSettings
 from tutor.rag import KnowledgeIndex
 from tutor.store import Store
@@ -20,6 +20,10 @@ CHAT_PAGE = "app_pages/chat.py"
 CHATS_PAGE = "app_pages/chats.py"
 PROJECTS_PAGE = "app_pages/projects.py"
 PROJECT_PAGE = "app_pages/project.py"
+
+# What a chat without a project uses: no instructions, no documents, the generic examples and stages.
+NO_PROJECT = {"id": None, "name": "No project", "instructions": "", "examples": "", "stages": prompts.DEFAULT_STAGES}
+NO_PROJECT_LOGS = "no_project"  # logs/<this>/chat_<id>.jsonl
 
 
 # ---------------------------------------------------------------- cached resources
@@ -66,12 +70,25 @@ def model_settings() -> ModelSettings:
 
 
 # ---------------------------------------------------------------- small helpers
+def _log_folder(chat: dict) -> Path:
+    return config.log_dir() / (chat["project_id"] or NO_PROJECT_LOGS)
+
+
 def log_path(chat: dict) -> Path:
-    return config.log_dir() / chat["project_id"] / f"chat_{chat['id']}.jsonl"
+    return _log_folder(chat) / f"chat_{chat['id']}.jsonl"
 
 
 def chat_log(chat: dict) -> logbook.Logbook:
-    return logbook.Logbook(config.log_dir() / chat["project_id"], chat["id"])
+    return logbook.Logbook(_log_folder(chat), chat["id"])
+
+
+def project_of(chat: dict, projects: dict[str, dict]) -> dict:
+    return projects.get(chat["project_id"]) or NO_PROJECT
+
+
+def project_name(chat: dict, projects: dict[str, dict]) -> str:
+    """Name of the chat's project, or "" for a chat without one."""
+    return projects.get(chat["project_id"], {}).get("name", "")
 
 
 def stages_of(project: dict) -> list[str]:
@@ -91,11 +108,11 @@ def when(timestamp: str) -> str:
 
 
 # ---------------------------------------------------------------- navigation
-def new_chat(project_id: str | None = None):
-    """Open an empty chat (saved on its first message) in the given or current project."""
-    project_id = project_id or st.session_state.project_id
+def new_chat(project_id: str | None):
+    """Open an empty chat (saved on its first message), in a project or without one (None)."""
+    project = store().get_project(project_id) if project_id else NO_PROJECT
     st.session_state.project_id = project_id
-    st.session_state.chat = store().new_chat(project_id, stages_of(store().get_project(project_id))[0])
+    st.session_state.chat = store().new_chat(project_id, stages_of(project)[0])
 
 
 def open_chat(chat: dict):
@@ -116,13 +133,14 @@ def go_to_project(project_id: str):
 def init():
     ss = st.session_state
     projects = [p["id"] for p in store().list_projects()]
-    if ss.get("project_id") not in projects:  # first visit, or the project was deleted meanwhile
+    pid = ss.get("project_id")
+    if "chat" not in ss or (pid is not None and pid not in projects):  # first visit, or its project was deleted
         recent = store().list_all_chats()
         if recent:
             open_chat(recent[0])
         else:
-            new_chat(projects[0])
+            new_chat(None)
     if ss.get("view_project") not in projects:
-        ss.view_project = ss.project_id
+        ss.view_project = ss.project_id if ss.project_id in projects else (projects[0] if projects else None)
     if ss.pop("clear_idea", False):
         ss.idea = ""

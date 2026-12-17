@@ -1,4 +1,4 @@
-"""Chat page: one conversation with the tutor, inside a project."""
+"""Chat page: one conversation with the tutor, in a project or without one."""
 
 import streamlit as st
 
@@ -10,7 +10,7 @@ ss = st.session_state
 store = state.store()
 projects = {p["id"]: p for p in store.list_projects()}
 chat = ss.chat
-project = projects[chat["project_id"]]
+project = state.project_of(chat, projects)  # state.NO_PROJECT for a chat without a project
 
 
 def change_project(widget_key: str):
@@ -19,10 +19,10 @@ def change_project(widget_key: str):
 
 # ---------------------------------------------------------------- header: Project / Chat title, log, options
 with st.container(horizontal=True, vertical_alignment="center"):
-    if st.button(project["name"], icon=":material/folder:", type="tertiary", help="Open the project"):
+    if project["id"] and st.button(project["name"], icon=":material/folder:", type="tertiary", help="Open the project"):
         state.go_to_project(project["id"])
     if chat["messages"]:
-        st.markdown(f"/ **{chat['title']}**")
+        st.markdown(f"/ **{chat['title']}**" if project["id"] else f"**{chat['title']}**")
         st.space("stretch")
         with st.popover("Log", icon=":material/receipt_long:", help="This chat's append-only log"):
             path = state.log_path(chat)
@@ -56,18 +56,24 @@ if not chat["messages"]:
     st.space("medium")
     st.markdown("## What are you working on?")
     project_key = f"new_chat_project_{chat['id']}"
+    options = [None, *projects]
     st.selectbox(
         "Project",
-        list(projects),
-        index=list(projects).index(project["id"]),
-        format_func=lambda pid: projects[pid]["name"],
+        options,
+        index=options.index(project["id"]),
+        format_func=lambda pid: projects[pid]["name"] if pid else "No project",
         key=project_key,
         on_change=change_project,
         args=(project_key,),
+        help="A project gives the tutor its instructions and documents. Without one, it is a general tutor.",
     )
-    doc_count = len(knowledge.list_files(store.knowledge_dir(project["id"])))
+    if project["id"]:
+        doc_count = len(knowledge.list_files(store.knowledge_dir(project["id"])))
+        about = f"{doc_count} document(s) in this project."
+    else:
+        about = "No project: general programming and machine learning help, without documents."
     st.caption(
-        f"{doc_count} document(s) in this project. Write your own idea first, then ask: the tutor guides you "
+        f"{about} Write your own idea first, then ask: the tutor guides you "
         "one hint at a time (direction, then a specific hint, then a short example)."
     )
 
@@ -145,11 +151,11 @@ with st.bottom:
         label_visibility="collapsed",
         placeholder="Your idea first: what do you think, and what have you already tried?",
     )
-question = st.chat_input(f"Ask about {project['name']}…", submit_mode="disable")
+question = st.chat_input(f"Ask about {project['name']}…" if project["id"] else "Ask the tutor…", submit_mode="disable")
 question = question or ss.pop("pending", None)  # first question typed on the project page
 
 settings = state.model_settings()
-index = state.project_index(project["id"]) if ss.get("rag_on", True) else None
+index = state.project_index(project["id"]) if project["id"] and ss.get("rag_on", True) else None
 if new:
     chat_ui.reset_problem(chat, project)
     st.rerun()

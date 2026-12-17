@@ -56,3 +56,23 @@ def test_projects_from_the_aicup_only_version_are_migrated(tmp_path):
         "We use YOLO."
     )
     assert len(knowledge.list_files(tmp_path / "projects" / "abc" / "knowledge")) == 3
+
+
+def test_chats_without_project(tmp_path):
+    store = Store(tmp_path)
+    loose = store.new_chat(None, "1. Understand")
+    loose["title"] = "Overfitting"
+    store.save_chat(loose)
+    assert (tmp_path / "chats" / f"{loose['id']}.json").exists()
+    assert [c["id"] for c in store.list_chats(None)] == [loose["id"]]
+    assert loose["id"] in [c["id"] for c in store.list_all_chats()]
+    assert store.load_chat(None, loose["id"])["title"] == "Overfitting"
+    store.delete_chat(None, loose["id"])
+    assert store.list_chats(None) == []
+
+
+def test_default_project_only_on_first_install(tmp_path):
+    store = Store(tmp_path)
+    (project,) = store.list_projects()
+    store.delete_project(project["id"])
+    assert Store(tmp_path).list_projects() == []  # deleting the last project does not bring it back

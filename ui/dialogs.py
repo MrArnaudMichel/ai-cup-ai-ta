@@ -131,13 +131,28 @@ def project_settings(project: dict):
             st.rerun()
 
     with danger:
-        st.markdown("Deleting a project removes its chats and documents.")
-        st.caption("Conversation logs in logs/ are kept: they are the graded record.")
-        confirm = st.checkbox(f"I want to delete {project['name']}")
-        if st.button("Delete project", icon=":material/delete:", disabled=not confirm):
-            store.delete_project(project["id"])
-            st.session_state.pop("project_id", None)  # state.init() opens another chat
-            st.switch_page(state.PROJECTS_PAGE)
+        _delete_project_form(project)
+
+
+def _delete_project_form(project: dict):
+    store = state.store()
+    chats = len(store.list_chats(project["id"]))
+    docs = len(knowledge.list_files(store.knowledge_dir(project["id"])))
+    st.markdown(f"Delete **{project['name']}**, its {chats} chat(s) and {docs} document(s)?")
+    st.caption("Conversation logs in logs/ are kept: they are the graded record.")
+    confirm = st.checkbox(f"I want to delete {project['name']}", key=f"confirm_delete_{project['id']}")
+    if st.button("Delete project", type="primary", icon=":material/delete:", disabled=not confirm):
+        store.delete_project(project["id"])
+        ss = st.session_state
+        if ss.get("project_id") == project["id"]:
+            ss.pop("chat", None)  # state.init() opens the most recent remaining chat
+        ss.pop("view_project", None)
+        st.switch_page(state.PROJECTS_PAGE)
+
+
+@st.dialog("Delete project")
+def delete_project(project: dict):
+    _delete_project_form(project)
 
 
 @st.dialog("Rename chat")

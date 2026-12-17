@@ -5,6 +5,7 @@ from streamlit.testing.v1 import AppTest
 from test_knowledge import tiny_pdf
 
 from tutor import config, logbook
+from tutor.store import Store
 
 APP = str(config.ROOT / "app.py")
 
@@ -30,20 +31,40 @@ def ask(at, question, idea=""):
     assert not at.exception
 
 
+def choose(at, key, option):
+    """Pick an option of an st.menu_button."""
+    next(m for m in at.get("menu_button") if m.key == key).set_value(option).run()
+    assert not at.exception
+
+
+def log_file(chat):
+    return config.log_dir() / (chat["project_id"] or "no_project") / f"chat_{chat['id']}.jsonl"
+
+
+def aicup_id():
+    return next(p["id"] for p in Store(config.data_dir()).list_projects() if p["name"] == "AI CUP 2026")
+
+
 def open_project_page(at):
     at.switch_page("app_pages/projects.py").run()
     assert not at.exception
-    at.button(key=f"open_{at.session_state['project_id']}").click().run()
+    at.button(key=f"open_{aicup_id()}").click().run()
     assert not at.exception
 
 
-def test_first_run_opens_a_new_aicup_chat(app):
+def test_first_run_opens_a_new_chat_without_project(app):
     at, _ = app
-    assert at.selectbox(key=f"new_chat_project_{at.session_state['chat']['id']}").value  # project picker shown
-    assert button(at, "AI CUP 2026")  # breadcrumb
+    picker = at.selectbox(key=f"new_chat_project_{at.session_state['chat']['id']}")
+    assert picker.value is None and picker.options == ["No project", "AI CUP 2026"]
+    assert not any(b.label == "AI CUP 2026" for b in at.button)  # no breadcrumb without a project
     tiers = at.segmented_control(key=f"tier_{at.session_state['chat']['id']}")
     assert tiers.label == "Hint tier" and tiers.options == ["1 · Direction", "2 · Specific hint", "3 · Short example"]
     assert tiers.value == 1
+    assert any(c.value.startswith("No project: general programming") for c in at.caption)
+
+    picker.set_value(aicup_id()).run()  # pick the project of the new chat
+    assert not at.exception
+    assert at.session_state["chat"]["project_id"] == aicup_id() and button(at, "AI CUP 2026")  # breadcrumb
     assert any("3 document(s)" in c.value for c in at.caption)
 
 
@@ -62,7 +83,7 @@ def test_question_then_more_hints_is_saved_logged_and_listed(app):
     assert any(c.value == "Names a concrete technique to try." for c in at.caption)
 
     chat = at.session_state["chat"]
-    log = config.log_dir() / chat["project_id"] / f"chat_{chat['id']}.jsonl"
+    log = log_file(chat)
     assert logbook.verify(log) == (True, "2 records, chain intact")
 
 
@@ -100,7 +121,7 @@ def test_blank_project_from_the_projects_page(app):
 def test_settings_edit_stages_and_documents(app):
     at, _ = app
     open_project_page(at)
-    button(at, "Edit").click().run()
+    choose(at, f"project_menu_{aicup_id()}", "Settings")
     uploader = next(u for u in at.get("file_uploader") if u.label == "Add documents")
     uploader.upload("course rules.md", b"# Rules\n\nReports are due on Friday.").run()
     button(at, "Add to project").click().run()
@@ -120,7 +141,7 @@ def test_settings_edit_stages_and_documents(app):
 def test_rejected_document_is_reported_on_the_page(app):
     at, _ = app
     open_project_page(at)
-    button(at, "Edit").click().run()
+    choose(at, f"project_menu_{aicup_id()}", "Settings")
     uploader = next(u for u in at.get("file_uploader") if u.label == "Add documents")
     uploader.upload("scan.pdf", tiny_pdf("")).run()  # a PDF without text, like a scanned image
     button(at, "Add to project").click().run()
@@ -155,7 +176,7 @@ def test_tier_toggle_sets_the_next_reply_tier_and_is_logged(app):
     assert "TIER 3" in fake.calls[1][0]["content"]
 
     chat = at.session_state["chat"]
-    records = logbook.read(config.log_dir() / chat["project_id"] / f"chat_{chat['id']}.jsonl")
+    records = logbook.read(log_file(chat))
     assert [r["event"] for r in records] == ["turn", "tier_change", "turn"]
     assert (records[1]["previous_tier"], records[1]["tier"], records[2]["tier"]) == (1, 3, 3)
 
@@ -171,8 +192,38 @@ def test_tiered_hints_can_be_switched_off(app):
     assert any(c.value.startswith("Tiers off ·") for c in at.caption)
 
     chat = at.session_state["chat"]
-    record = logbook.read(config.log_dir() / chat["project_id"] / f"chat_{chat['id']}.jsonl")[-1]
+    record = logbook.read(log_file(chat))[-1]
     assert record["tiered_hints"] is False and record["tier"] == 0
 
     at.toggle(key="tiers_on").set_value(True).run()  # back on: the chat's own tier again
     assert at.segmented_control(key=f"tier_{chat['id']}").value == 1
+
+
+def test_chat_without_project_uses_no_documents(app, monkeypatch):
+    at, fake = app
+    searched = []
+    monkeypatch.setattr("tutor.rag.KnowledgeIndex.search", lambda self, *a, **k: searched.append(1) or [])
+    ask(at, "What is overfitting?")
+    chat = at.session_state["chat"]
+    assert chat["project_id"] is None and not searched
+    assert "general programming" in fake.calls[0][0]["content"] and "AI CUP" not in fake.calls[0][0]["content"]
+    assert (config.data_dir() / "chats" / f"{chat['id']}.json").exists()
+    assert logbook.verify(log_file(chat))[0] and log_file(chat).parent.name == "no_project"
+    assert any(m.value == f"**{chat['title']}**" for m in at.markdown)  # title without a project breadcrumb
+
+
+def test_delete_project_from_its_card_keeps_its_logs(app):
+    at, _ = app
+    pid = aicup_id()
+    at.selectbox(key=f"new_chat_project_{at.session_state['chat']['id']}").set_value(pid).run()
+    ask(at, "What is scored?")
+    log = log_file(at.session_state["chat"])
+
+    at.switch_page("app_pages/projects.py").run()
+    choose(at, f"card_menu_{pid}", "Delete project")
+    at.checkbox(key=f"confirm_delete_{pid}").check().run()
+    button(at, "Delete project").click().run()
+    assert not at.exception
+    assert Store(config.data_dir()).list_projects() == [] and log.exists()  # logs are the graded record
+    assert at.session_state["chat"]["project_id"] is None  # its chat closed, a chat without project opened
+    assert any(c.value.startswith("No project yet") for c in at.caption)

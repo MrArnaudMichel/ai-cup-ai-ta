@@ -2,7 +2,8 @@
 
 <data>/projects/<project_id>/project.json      name, instructions, stages, example dialogues
 <data>/projects/<project_id>/knowledge/        the project's documents (RAG)
-<data>/projects/<project_id>/chats/<id>.json   one file per chat
+<data>/projects/<project_id>/chats/<id>.json   one file per chat of a project
+<data>/chats/<id>.json                         chats without a project (project_id is None)
 
 Chat files hold what the UI needs (messages, hint tier, model history) and may be renamed or deleted.
 The graded record is the separate append-only log (tutor/logbook.py), which deleting a chat never touches.
@@ -45,14 +46,16 @@ def chat_title(first_question: str, limit: int = 60) -> str:
 class Store:
     def __init__(self, data_dir: Path):
         self.root = data_dir / "projects"
+        self.loose = data_dir / "chats"  # chats without a project
+        fresh = not self.root.exists()
         self.root.mkdir(parents=True, exist_ok=True)
         self._migrate()
+        if fresh:  # first install only: deleting every project later must not bring it back
+            self.create_project("AI CUP 2026", self._default_template())
 
     # ------------------------------------------------------------ projects
     def list_projects(self) -> list[dict]:
         projects = [_read(p) for p in self.root.glob("*/project.json")]
-        if not projects:
-            projects = [self.create_project("AI CUP 2026", self._default_template())]
         return sorted(projects, key=lambda p: p["created"])
 
     def get_project(self, project_id: str) -> dict:
@@ -86,8 +89,8 @@ class Store:
 
     # ------------------------------------------------------------ chats
     @staticmethod
-    def new_chat(project_id: str, stage: str) -> dict:
-        """A chat lives only in memory until its first message is saved."""
+    def new_chat(project_id: str | None, stage: str) -> dict:
+        """A chat lives only in memory until its first message is saved. project_id None: no project."""
         return {
             "id": uuid.uuid4().hex[:12],
             "project_id": project_id,
@@ -102,25 +105,28 @@ class Store:
             "messages": [],
         }
 
-    def list_chats(self, project_id: str) -> list[dict]:
-        """Most recently updated first."""
-        chats = [_read(p) for p in (self.root / project_id / "chats").glob("*.json")]
+    def _chats_dir(self, project_id: str | None) -> Path:
+        return self.loose if project_id is None else self.root / project_id / "chats"
+
+    def list_chats(self, project_id: str | None) -> list[dict]:
+        """Most recently updated first. project_id None: the chats without a project."""
+        chats = [_read(p) for p in self._chats_dir(project_id).glob("*.json")]
         return sorted(chats, key=lambda c: c["updated"], reverse=True)
 
     def list_all_chats(self) -> list[dict]:
-        """Chats of every project, most recently updated first (the "Recents" and "Chats" views)."""
-        chats = [_read(p) for p in self.root.glob("*/chats/*.json")]
-        return sorted(chats, key=lambda c: c["updated"], reverse=True)
+        """Chats of every project and without a project, most recently updated first."""
+        paths = [*self.root.glob("*/chats/*.json"), *self.loose.glob("*.json")]
+        return sorted((_read(p) for p in paths), key=lambda c: c["updated"], reverse=True)
 
-    def load_chat(self, project_id: str, chat_id: str) -> dict:
-        return _read(self.root / project_id / "chats" / f"{chat_id}.json")
+    def load_chat(self, project_id: str | None, chat_id: str) -> dict:
+        return _read(self._chats_dir(project_id) / f"{chat_id}.json")
 
     def save_chat(self, chat: dict):
         chat["updated"] = now()
-        _write(self.root / chat["project_id"] / "chats" / f"{chat['id']}.json", chat)
+        _write(self._chats_dir(chat["project_id"]) / f"{chat['id']}.json", chat)
 
-    def delete_chat(self, project_id: str, chat_id: str):
-        (self.root / project_id / "chats" / f"{chat_id}.json").unlink(missing_ok=True)
+    def delete_chat(self, project_id: str | None, chat_id: str):
+        (self._chats_dir(project_id) / f"{chat_id}.json").unlink(missing_ok=True)
 
     # ------------------------------------------------------------ internals
     @staticmethod

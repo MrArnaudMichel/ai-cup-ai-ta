@@ -7,6 +7,8 @@ from ui import dialogs, state
 
 ss = st.session_state
 store = state.store()
+if not ss.get("view_project"):  # no project left
+    st.switch_page(state.PROJECTS_PAGE)
 project = store.get_project(ss.view_project)
 chats = store.list_chats(project["id"])
 docs = knowledge.list_files(store.knowledge_dir(project["id"]))
@@ -35,8 +37,18 @@ with side, st.container(border=True):
     with st.container(horizontal=True, vertical_alignment="center"):
         st.markdown("**Project settings**")
         st.space("stretch")
-        if st.button("Edit", icon=":material/edit:", type="tertiary", help="Instructions, stages, documents, examples"):
+        action = st.menu_button(
+            "Project actions",
+            ["Settings", "Delete project"],
+            icon=":material/more_horiz:",
+            type="tertiary",
+            key=f"project_menu_{project['id']}",
+            help="Instructions, stages, documents, examples, or delete the project",
+        )
+        if action == "Settings":
             dialogs.project_settings(project)
+        elif action == "Delete project":
+            dialogs.delete_project(project)
     st.markdown(":material/description: **Instructions**")
     st.caption(project["instructions"] or "None: the tutor helps with general programming and machine learning.")
     st.markdown(f":material/library_books: **Documents** ({len(docs)})")
