@@ -56,3 +56,12 @@ def test_projects_from_the_aicup_only_version_are_migrated(tmp_path):
         "We use YOLO."
     )
     assert len(knowledge.list_files(tmp_path / "projects" / "abc" / "knowledge")) == 3
+
+
+def test_stage_goals_and_fallback_for_older_projects(tmp_path):
+    store = Store(tmp_path)
+    project = store.create_project("Cup", templates.get_template("aicup2026"))
+    assert set(project["stage_goals"]) == set(project["stages"]) and project["reflections"] == {}
+    older = {k: v for k, v in project.items() if k != "stage_goals"}  # made before stage goals existed
+    assert "F1_TIoU" in Store.stage_goals(older)["1. Task"]
+    assert Store.stage_goals(store.create_project("B", templates.BLANK))["1. Understand"]

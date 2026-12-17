@@ -63,6 +63,14 @@ the same guided tutor for any other course.
   question, reply, model settings, sources and the output-check result, plus `prev_hash`/`hash` (SHA-256): editing,
   deleting or reordering a line breaks the chain (`python -m tutor.logbook verify`, also shown in the sidebar).
   Deleting a chat or a project in the UI removes its chat file but never its log.
+- **Stages.** The AI CUP template uses the five stages of the assignment (task, data, modeling, submission, review),
+  each with a goal (e.g. Data: "EO and IR images, polygon labels, class balance, train/validation split"). The stage
+  is chosen per chat, saved in every log record, and its goal is added to the system prompt so hints fit the stage.
+- **Own idea, enforced by code.** The question box and the "More hints" button stay disabled until the student writes
+  their idea or what they tried, so every logged request has a `student_idea`.
+- **Stage progress.** The project page counts, from the hash-chained logs, the stages covered, the requests with an
+  idea and the questions per stage, holds the 150–200 word reflection of each stage, and exports a Markdown
+  worksheet (every logged question, idea and reply per stage, with log file and record number) for the Stage 2 report.
 
 ## 4. Problems met and how they were solved (2 pts)
 
@@ -76,6 +84,7 @@ the same guided tutor for any other course.
 | The citation check blocked a valid citation from the previous turn of the same problem (found in a real session) | Passages retrieved earlier for the same problem are also allowed |
 | qwen3.5 "thinks" before answering (slow) | Detect the `thinking` capability with `/api/show` and send `think: false` |
 | After making the prompt generic, English questions about AI CUP were answered in Chinese again (benchmark Q01, Q02) | The reply language is now decided by code (CJK characters in the question or not) and stated right before the question |
+| Students forgot to state their idea, and "More hints" was sent without any (no own thinking in the log) | The idea is required by code before every request, "More hints" included |
 | Chats of different topics were mixed in one session | Projects and persistent chats, each with its own stage, tier and history |
 | The tutor only worked for AI CUP | Generic guiding rules; AI CUP moved to a template; per-project documents and settings |
 | Qwen sometimes misquotes a number from a retrieved passage (Q01: "2–10 vertices" instead of 2–100) | Not solved: retrieval gives the right passage but the small model copies it imperfectly; to discuss in the Stage 2 analysis |

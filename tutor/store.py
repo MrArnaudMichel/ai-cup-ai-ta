@@ -66,6 +66,8 @@ class Store:
             "template": template.id,
             "instructions": (template.instructions if instructions is None else instructions).strip(),
             "stages": list(template.stages),
+            "stage_goals": dict(template.stage_goals),
+            "reflections": {},
             "examples": template.examples.strip(),
             "created": now(),
         }
@@ -121,6 +123,16 @@ class Store:
 
     def delete_chat(self, project_id: str, chat_id: str):
         (self.root / project_id / "chats" / f"{chat_id}.json").unlink(missing_ok=True)
+
+    @staticmethod
+    def stage_goals(project: dict) -> dict[str, str]:
+        """The project's stage goals; projects made before goals existed use their template's."""
+        if "stage_goals" in project:
+            return project["stage_goals"]
+        try:
+            return dict(templates.get_template(project.get("template", "blank")).stage_goals)
+        except KeyError:
+            return {}
 
     # ------------------------------------------------------------ internals
     @staticmethod

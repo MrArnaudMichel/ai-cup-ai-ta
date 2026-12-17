@@ -4,14 +4,14 @@ Session state:
     project_id     project of the open chat (and of the next new chat)
     chat           the open chat (a dict, saved by the store after each turn)
     view_project   project shown on the project page
-    pending        first question typed on a project page, answered when the chat page opens
+    pending        (question, idea) typed on a project page, answered when the chat page opens
 """
 
 from pathlib import Path
 
 import streamlit as st
 
-from tutor import config, knowledge, llm, logbook
+from tutor import config, knowledge, llm, logbook, progress
 from tutor.pipeline import ModelSettings
 from tutor.rag import KnowledgeIndex
 from tutor.store import Store
@@ -76,6 +76,14 @@ def chat_log(chat: dict) -> logbook.Logbook:
 
 def stages_of(project: dict) -> list[str]:
     return project.get("stages") or ["General"]
+
+
+def stage_goal(project: dict, stage: str) -> str:
+    return Store.stage_goals(project).get(stage, "")
+
+
+def project_progress(project: dict) -> progress.Progress:
+    return progress.project_progress(config.log_dir() / project["id"], stages_of(project))
 
 
 def project_summary(project: dict, limit: int = 140) -> str:

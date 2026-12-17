@@ -88,6 +88,7 @@ def main():
                     settings=settings,
                     tier=tier,
                     stage=q["stage"],
+                    stage_goal=template.stage_goals.get(q["stage"], ""),
                     index=index,
                     instructions=template.instructions,
                     examples=template.examples,

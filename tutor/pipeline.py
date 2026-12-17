@@ -36,6 +36,7 @@ def run_turn(
     tier: int,
     stage: str,
     index: KnowledgeIndex | None,
+    stage_goal: str = "",
     idea: str = "",
     history: Sequence[dict] = (),
     instructions: str = "",
@@ -47,7 +48,7 @@ def run_turn(
     start = time.perf_counter()
     hits = index.search(rag_query or question, k=settings.top_k) if index else []
     messages = [
-        {"role": "system", "content": prompts.build_system_prompt(tier, stage, instructions, examples)},
+        {"role": "system", "content": prompts.build_system_prompt(tier, stage, instructions, examples, stage_goal)},
         *history[-HISTORY_MESSAGES:],
         {"role": "user", "content": prompts.build_user_turn(question, idea, format_context(hits))},
     ]

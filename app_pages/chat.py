@@ -70,8 +70,8 @@ if not chat["messages"]:
     )
     doc_count = len(knowledge.list_files(store.knowledge_dir(project["id"])))
     st.caption(
-        f"{doc_count} document(s) in this project. Write your own idea first, then ask: the tutor guides you "
-        "one hint at a time (direction, then a specific hint, then a short example)."
+        f"{doc_count} document(s) in this project. Pick your stage, write your own idea, then ask: the tutor "
+        "guides you one hint at a time (direction, then a specific hint, then a short example)."
     )
 
 stage_key = f"stage_{chat['id']}"
@@ -90,13 +90,17 @@ st.segmented_control(
     key=stage_key,
     required=True,
     on_change=save_stage,
-    help="Saved with every turn of this chat.",
+    help="The stage you are working on. Saved in every log record and used to keep hints relevant.",
 )
+if goal := state.stage_goal(project, chat["stage"]):
+    st.caption(f":material/flag: {goal}")
 
 # ---------------------------------------------------------------- conversation
 chat_ui.render(chat)
 
 # ---------------------------------------------------------------- bottom bar: hint tier, idea, input
+# The student states their own idea before every request, "More hints" included (graded, and logged).
+idea = (ss.get("idea") or "").strip()
 with st.bottom:
     with st.container(horizontal=True, vertical_alignment="center"):
         st.caption(f"Hint tier {chat['tier']}/3 · {prompts.TIER_NAMES[chat['tier']]}")
@@ -105,8 +109,8 @@ with st.bottom:
             "More hints",
             icon=":material/lightbulb:",
             type="tertiary",
-            disabled=chat["tier"] >= 3 or not chat["problem"],
-            help="Still stuck? Move up one hint tier on the same problem.",
+            disabled=chat["tier"] >= 3 or not chat["problem"] or not idea,
+            help="Still stuck? Say what you tried with the last hint, then move up one tier on the same problem.",
         )
         new = st.button(
             "New question",
@@ -119,10 +123,19 @@ with st.bottom:
         "Your idea first",
         key="idea",
         label_visibility="collapsed",
-        placeholder="Your idea first: what do you think, and what have you already tried?",
+        live=True,
+        placeholder="What did you try with the last hint, and what do you think now?"
+        if chat["problem"]
+        else "Your idea first: what do you think, and what have you already tried?",
     )
-question = st.chat_input(f"Ask about {project['name']}…", submit_mode="disable")
-question = question or ss.pop("pending", None)  # first question typed on the project page
+question = st.chat_input(
+    f"Ask about {project['name']}…" if idea else "Write your idea above first…",
+    submit_mode="disable",
+    disabled=not idea,
+)
+pending = ss.pop("pending", None)  # (question, idea) typed on the project page
+if pending and not question:
+    question, idea = pending
 
 settings = state.model_settings()
 index = state.project_index(project["id"]) if ss.get("rag_on", True) else None
@@ -131,6 +144,7 @@ if new:
     st.rerun()
 elif more:
     chat["tier"] += 1
-    chat_ui.handle_turn(prompts.MORE_HINT_MESSAGE, "more_hints", chat, project, settings, index)
+    chat_ui.handle_turn(prompts.MORE_HINT_MESSAGE, "more_hints", chat, project, settings, index, idea)
 elif question:
-    chat_ui.handle_turn(question, "follow_up" if chat["problem"] else "question", chat, project, settings, index)
+    kind = "follow_up" if chat["problem"] else "question"
+    chat_ui.handle_turn(question, kind, chat, project, settings, index, idea)
