@@ -83,3 +83,21 @@ def test_rag_on_without_match_tells_the_model_how_to_react(fake_chat):
     assert index is not None
     run_turn("zzzz qqqq", settings=SETTINGS, tier=0, stage="Build", index=index)  # matches no passage
     assert "No project document matched" in fake.calls[0][-1]["content"]
+
+
+def test_tokens_stream_and_each_redo_starts_a_new_draft(fake_chat):
+    fake_chat("```python\n" + "\n".join(f"x{i} = {i}" for i in range(12)) + "\n```", "Count the classes first.")
+    events = []
+    run_turn(
+        "q",
+        settings=SETTINGS,
+        tier=1,
+        stage="Build",
+        index=None,
+        on_token=lambda t: events.append(("token", t)),
+        on_attempt=lambda n: events.append(("attempt", n)),
+    )
+    attempts = [e for e in events if e[0] == "attempt"]
+    assert attempts == [("attempt", 1), ("attempt", 2)]  # the code draft was blocked, then redone
+    second = events[events.index(("attempt", 2)) + 1 :]
+    assert "".join(t for _, t in second) == "Count the classes first."

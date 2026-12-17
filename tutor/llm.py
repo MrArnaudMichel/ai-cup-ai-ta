@@ -30,9 +30,9 @@ def chat(
     num_ctx: int = 8192,
     num_predict: int = 1024,
 ) -> str:
-    """Stream a chat completion into a buffer and return the full reply.
+    """Stream a chat completion: each token goes to on_token, and the full reply is returned.
 
-    The reply is buffered (not shown live) because the output check must run before the student sees it.
+    The UI shows the tokens live, but in tiered mode it hides code until the output check has passed.
     `think=False` disables the hidden reasoning of thinking models (e.g. qwen3.5) to keep latency low.
     """
     payload: dict = {

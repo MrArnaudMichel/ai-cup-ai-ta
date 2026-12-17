@@ -43,7 +43,9 @@ def run_turn(
     rag_query: str | None = None,
     known_ids: Sequence[str] = (),
     on_token: Callable[[str], None] | None = None,
+    on_attempt: Callable[[int], None] | None = None,
 ) -> TurnResult:
+    """on_token receives the reply as it is written; on_attempt(n) is called before each draft (n > 1: a redo)."""
     start = time.perf_counter()
     hits = index.search(rag_query or question, k=settings.top_k) if index else []
     messages = [
@@ -62,6 +64,8 @@ def run_turn(
 
     result = TurnResult(reply="", tier=tier, hits=hits)
     for attempt in range(1, MAX_REDOS + 2):
+        if on_attempt:
+            on_attempt(attempt)
         reply = llm.chat(settings.model, messages, settings.temperature, think=settings.think, on_token=on_token)
         check = guard.check_reply(reply, tier, allowed)
         result.attempts.append(

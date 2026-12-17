@@ -66,3 +66,12 @@ def test_tiers_off_is_a_plain_answer():
     assert guard.check_reply(fenced(30), tier=0).passed
     assert guard.check_reply("def score(x): return x * 2", tier=0).passed
     assert not guard.check_reply("See [rules#9].", tier=0, allowed_ids=["rules#1"]).passed
+
+
+def test_streaming_view_hides_code_until_checked():
+    text = "Use class weights.\n```python\nloss = f(x)\n```\ndef train(m):\nThen check recall."
+    shown = guard.streaming_view(text, tier=3)
+    assert "Use class weights." in shown and "Then check recall." in shown
+    assert "loss = f(x)" not in shown and "def train" not in shown and guard.CODE_PENDING in shown
+    assert guard.streaming_view("```python\nx = 1", tier=2).strip() == guard.CODE_PENDING  # unclosed fence
+    assert guard.streaming_view(text, tier=0) == text  # plain answers stream everything

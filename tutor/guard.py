@@ -77,6 +77,28 @@ def check_reply(text: str, tier: int, allowed_ids: list[str] | None = None) -> C
     return CheckResult(passed=not reasons, code_lines=len(code), limit=limit, reasons=reasons)
 
 
+CODE_PENDING = "*… code, shown once the output check has passed …*"
+
+
+def streaming_view(text: str, tier: int) -> str:
+    """What may be shown while a reply is still being written (token by token).
+
+    Tier 0 (plain answers) streams everything. In tiered mode the prose streams, but code blocks and
+    function or class definitions stay hidden until the whole reply has passed the output check.
+    """
+    if not tier:
+        return text
+    out, inside = [], False
+    for line in text.splitlines():
+        if FENCE_RE.match(line):
+            if not inside:
+                out.append(CODE_PENDING)
+            inside = not inside
+        elif not inside and not (DEF_RE.match(line) or CLASS_RE.match(line)):
+            out.append(line)
+    return "\n".join(out)
+
+
 def redact_code(text: str) -> str:
     """Last-resort fallback: drop fenced code blocks and complete definitions so no solution leaks."""
     out, inside = [], False

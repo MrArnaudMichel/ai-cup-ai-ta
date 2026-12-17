@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -12,9 +13,13 @@ class FakeChat:
         self.replies = replies
         self.calls: list[list[dict]] = []
 
-    def __call__(self, model, messages, temperature, **kwargs):
+    def __call__(self, model, messages, temperature, *, on_token=None, **kwargs):
         self.calls.append(list(messages))
-        return self.replies[min(len(self.calls), len(self.replies)) - 1]
+        reply = self.replies[min(len(self.calls), len(self.replies)) - 1]
+        for token in re.findall(r"\S+\s*|\s+", reply):  # streamed like Ollama, piece by piece
+            if on_token:
+                on_token(token)
+        return reply
 
 
 @pytest.fixture

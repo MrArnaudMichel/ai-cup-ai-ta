@@ -56,8 +56,9 @@ the same guided tutor for any other course.
   tier 1 *Direction* ("only give a direction": where to look, no specifics, no code), tier 2 *Specific hint* (one
   concrete technique to try, no code), tier 3 *Short example* (a few lines of code, 10 at most, never the whole
   solution). The chat shows the three tiers, with the current one highlighted.
-- **Output check (code).** Runs on the full reply before anything is shown (the reply is generated into a buffer;
-  the UI only shows a token counter). Rules: code lines in fenced blocks > tier limit (0 / 0 / 10); a complete
+- **Output check (code).** Runs on the full reply. The reply streams token by token, but in tiered mode code blocks
+  and function or class definitions stay hidden ("code, shown once the output check has passed") until it passes;
+  a blocked draft is cleared and the rewrite streams again. Rules: code lines in fenced blocks > tier limit (0 / 0 / 10); a complete
   `def` or `class` with a body, fenced or not; citations of passages that were not retrieved. When blocked, the draft
   and a redo instruction ("blocked because …, rewrite as a tier-N hint") are sent back to Qwen, up to 2 times;
   if it still fails, code blocks and definitions are removed. Every draft, the reasons it was blocked and whether

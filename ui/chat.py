@@ -5,6 +5,7 @@ import uuid
 import requests
 import streamlit as st
 
+from tutor import guard
 from tutor.pipeline import ModelSettings, run_turn
 from tutor.prompts import TIERS_OFF, tier_name
 from tutor.rag import KnowledgeIndex
@@ -85,15 +86,22 @@ def handle_turn(
 
     with st.chat_message("assistant"):
         status = st.empty()
-        status.caption("Searching the project documents and thinking…")
-        tokens = 0
+        status.caption("Searching the project documents and thinking…" if index else "Thinking…")
+        live = st.empty()
+        draft: list[str] = []
 
-        def on_token(_: str):
-            nonlocal tokens
-            tokens += 1
-            if tokens % 15 == 0:
-                what = f"a tier-{tier} hint" if tier else "the answer"
-                status.caption(f"Writing {what}… {tokens} tokens (checked before display)")
+        def on_attempt(attempt: int):
+            draft.clear()
+            live.empty()
+            if attempt > 1:
+                status.caption("The output check blocked the draft: rewriting it…")
+
+        def on_token(token: str):
+            """Token by token; in tiered mode, code stays hidden until the check has passed."""
+            if not draft:
+                status.empty()
+            draft.append(token)
+            live.markdown(guard.streaming_view("".join(draft), tier) + " ▌")
 
         try:
             res = run_turn(
@@ -109,8 +117,10 @@ def handle_turn(
                 rag_query=text if first_of_problem else f"{chat['problem']}\n{text}",
                 known_ids=chat["problem_sources"],
                 on_token=on_token,
+                on_attempt=on_attempt,
             )
         except (requests.exceptions.RequestException, RuntimeError) as exc:
+            live.empty()  # drop a partly streamed draft
             if isinstance(exc, requests.exceptions.ConnectionError):
                 status.error("Cannot reach Ollama. Start it with `ollama serve`.", icon=":material/cloud_off:")
             else:
