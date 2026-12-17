@@ -58,8 +58,28 @@ def test_reply_language_is_set_by_code(fake_chat):
     assert fake.calls[1][-1]["content"].endswith("Reply in Traditional Chinese.")
 
 
-def test_tiers_off_prompt_has_no_hint_level(fake_chat):
-    fake = fake_chat("Here is the idea in full.")
-    res = run_turn("q", settings=SETTINGS, tier=0, stage="Build", index=None)
-    system = fake.calls[0][0]["content"]
-    assert res.tier == 0 and "TIERED HINTS OFF" in system and "HINT TIER" not in system
+def test_tiers_off_prompt_is_a_plain_answer(fake_chat):
+    fake = fake_chat("A transformer relies on self-attention.")
+    res = run_turn("Explain the transformer in NLP", settings=SETTINGS, tier=0, stage="Build", index=None)
+    system, user = fake.calls[0][0]["content"], fake.calls[0][-1]["content"]
+    assert res.tier == 0 and "explains things clearly" in system
+    assert "HINT TIER" not in system and "guided teaching assistant" not in system and "Example" not in system
+    assert "document" not in user.lower() and "idea" not in user.lower()  # RAG off: documents never mentioned
+
+
+def test_document_policy_per_case():
+    from tutor.prompts import document_policy
+
+    assert document_policy("", rag_on=False) == ""
+    nothing = document_policy("", rag_on=True)
+    assert "do not cover it" in nothing and "do not mention documents" in nothing
+    found = document_policy("[rules#1] Reports are due Friday.", rag_on=True)
+    assert "[rules#1]" in found and "only if they are relevant" in found
+
+
+def test_rag_on_without_match_tells_the_model_how_to_react(fake_chat):
+    fake = fake_chat("ok")
+    index = KnowledgeIndex.from_folder(AICUP_KNOWLEDGE)
+    assert index is not None
+    run_turn("zzzz qqqq", settings=SETTINGS, tier=0, stage="Build", index=index)  # matches no passage
+    assert "No project document matched" in fake.calls[0][-1]["content"]

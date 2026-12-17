@@ -49,7 +49,12 @@ def run_turn(
     messages = [
         {"role": "system", "content": prompts.build_system_prompt(tier, stage, instructions, examples)},
         *history[-HISTORY_MESSAGES:],
-        {"role": "user", "content": prompts.build_user_turn(question, idea, format_context(hits))},
+        {
+            "role": "user",
+            "content": prompts.build_user_turn(
+                question, idea, format_context(hits), rag_on=index is not None, guided=tier != prompts.TIERS_OFF
+            ),
+        },
     ]
     # Passages retrieved earlier for the same problem may be cited again: they are in the history.
     retrieved = [c.id for c, _ in hits]
@@ -72,14 +77,15 @@ def run_turn(
         if check.passed:
             result.reply = reply
             break
-        # Blocked: show the model its own draft and ask it to answer again as a hint.
+        # Blocked: show the model its own draft and ask it to answer again (as a hint, in tiered mode).
         messages += [
             {"role": "assistant", "content": reply},
             {"role": "user", "content": prompts.redo_instruction(tier, check.reasons, allowed)},
         ]
     else:
         last = result.attempts[-1]["reply"]
-        result.reply = guard.strip_unknown_citations(guard.redact_code(last), allowed)
+        kept = last if tier == prompts.TIERS_OFF else guard.redact_code(last)  # code is allowed with tiers off
+        result.reply = guard.strip_unknown_citations(kept, allowed)
         result.redacted = True
     result.latency_s = time.perf_counter() - start
     return result

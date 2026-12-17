@@ -61,8 +61,8 @@ def test_citation_to_unretrieved_passage_is_blocked():
     assert "#5" not in guard.strip_unknown_citations(reply, ["overview#8"])
 
 
-def test_tiers_off_keeps_the_basic_check():
-    """Tier 0 (tiered hints switched off): the assignment's basic rule, at most 10 lines and no full function."""
-    assert guard.check_reply(fenced(10), tier=0).passed
-    assert not guard.check_reply(fenced(11), tier=0).passed
-    assert not guard.check_reply("def score(x): return x * 2", tier=0).passed
+def test_tiers_off_is_a_plain_answer():
+    """Tier 0 (tiered hints switched off): code is not limited, only invented citations are blocked."""
+    assert guard.check_reply(fenced(30), tier=0).passed
+    assert guard.check_reply("def score(x): return x * 2", tier=0).passed
+    assert not guard.check_reply("See [rules#9].", tier=0, allowed_ids=["rules#1"]).passed

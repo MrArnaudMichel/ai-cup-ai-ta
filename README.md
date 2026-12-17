@@ -14,7 +14,7 @@ question ─► RAG on the project's documents ─► hint tier ─► local mod
 |---|---|
 | **Projects** | Like Claude projects: each one has its instructions, work stages, example dialogues, documents and chats. Start blank or from a template; delete one from its card or page menu (its logs are kept). A chat can also have no project: a general tutor without documents. |
 | **RAG** | Add Markdown, text or PDF documents to a project; answers cite the passages they use, e.g. `[course_rules#3]`. |
-| **Tiered hints** | *More hints* goes from a direction (tier 1, no specifics) to a specific hint (tier 2, one concrete technique, no code) to a short example of ≤ 10 lines (tier 3); *New question* resets. The tier can also be picked at the top of the chat, and the **Tiered hints** toggle switches the system off (the guiding rules and the output check stay on). |
+| **Tiered hints** | *More hints* goes from a direction (tier 1, no specifics) to a specific hint (tier 2, one concrete technique, no code) to a short example of ≤ 10 lines (tier 3); *New question* resets. The tier can also be picked at the top of the chat, and the **Tiered hints** toggle switches the system off: plain, complete answers (explanations, code), with only the citation check. |
 | **Output check** | Every reply is checked before display: too many code lines for the tier, a complete function or class, or a citation of a passage that was not retrieved → the model must answer again as a hint (2 retries), then the code is removed. |
 | **Logs** | One append-only JSONL log per chat with time, stage, tier, sources and check results; a SHA-256 hash chain makes any edit detectable. |
 | **Benchmark** | Runs a template's question set and writes a sheet to compare with GPT / Claude. |
@@ -101,7 +101,7 @@ logs/               conversation logs
 ## Development
 
 ```bash
-uv run pytest            # 50 tests, no Ollama needed
+uv run pytest            # 52 tests, no Ollama needed
 uv run ruff check .      # lint
 uv run ruff format .     # format
 uv run ty check          # types

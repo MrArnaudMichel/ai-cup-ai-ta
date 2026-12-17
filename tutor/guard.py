@@ -18,7 +18,7 @@ CITE_RE = re.compile(r"\[([\w.-]+#\d+)\]")  # e.g. [10_aicup_overview_en#8]
 class CheckResult:
     passed: bool
     code_lines: int
-    limit: int
+    limit: int | None  # None: code not limited (tiered hints off)
     reasons: list[str] = field(default_factory=list)
 
 
@@ -62,14 +62,16 @@ def unknown_citations(text: str, allowed_ids: list[str]) -> list[str]:
 
 
 def check_reply(text: str, tier: int, allowed_ids: list[str] | None = None) -> CheckResult:
-    limit = TIER_CODE_LIMITS.get(tier, MAX_CODE_LINES)
+    """Tier 0 (tiered hints off) is a plain answer: only the citation rule applies, code is not limited."""
     code = extract_code_lines(text)
     reasons = []
-    if len(code) > limit:
-        reasons.append(f"{len(code)} lines of code (tier {tier} allows at most {limit})")
-    defs = find_definitions(text)
-    if defs:
-        reasons.append(f"complete function/class definition: {defs[0]}")
+    limit = TIER_CODE_LIMITS.get(tier, MAX_CODE_LINES) if tier else None
+    if limit is not None:
+        if len(code) > limit:
+            reasons.append(f"{len(code)} lines of code (tier {tier} allows at most {limit})")
+        defs = find_definitions(text)
+        if defs:
+            reasons.append(f"complete function/class definition: {defs[0]}")
     if allowed_ids is not None and (bad := unknown_citations(text, allowed_ids)):
         reasons.append(f"cites passages that were not retrieved: {', '.join(bad)}")
     return CheckResult(passed=not reasons, code_lines=len(code), limit=limit, reasons=reasons)

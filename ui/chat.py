@@ -21,8 +21,11 @@ def render_meta(meta: dict):
     redo = len(meta["attempts"]) - 1
     check = "redacted" if meta["redacted"] else ("passed" if redo == 0 else f"passed after {redo} redo")
     tier = meta["tier"]
-    level = f"Tier {tier} · {tier_name(tier)}" if tier else tier_name(tier)
-    st.caption(f"{level} · {meta['model']} · {meta['latency_s']:.1f} s · output check: {check}")
+    if tier:
+        level = f"Tier {tier} · {tier_name(tier)}"
+        st.caption(f"{level} · {meta['model']} · {meta['latency_s']:.1f} s · output check: {check}")
+    else:  # plain answer (tiered hints off): no tutor details
+        st.caption(f"{meta['model']} · {meta['latency_s']:.1f} s")
     if meta["sources"]:
         with st.expander(f"Sources ({len(meta['sources'])})", icon=":material/menu_book:"):
             for s in meta["sources"]:
@@ -68,13 +71,13 @@ def handle_turn(
 ):
     """Run one turn, then save the chat and append it to the log. kind: question, follow_up or more_hints.
 
-    With tiers_on False the tiered-hint system is skipped (tier 0): guiding rules and output check still apply.
+    With tiers_on False the tiered-hint system is skipped (tier 0): a plain answer, only citations are checked.
     """
     tier = chat["tier"] if tiers_on else TIERS_OFF
     first_of_problem = not chat["problem"]
     if first_of_problem:
         chat["problem"] = text
-    idea = "" if kind == "more_hints" else st.session_state.get("idea", "").strip()
+    idea = "" if kind == "more_hints" or not tiers_on else (st.session_state.get("idea") or "").strip()
     shown = f"{text}\n\n*My idea:* {idea}" if idea else text
     chat["messages"].append(_message("user", shown))
     with st.chat_message("user"):
@@ -89,7 +92,8 @@ def handle_turn(
             nonlocal tokens
             tokens += 1
             if tokens % 15 == 0:
-                status.caption(f"Writing the reply ({tier_name(tier)})… {tokens} tokens (checked before display)")
+                what = f"a tier-{tier} hint" if tier else "the answer"
+                status.caption(f"Writing {what}… {tokens} tokens (checked before display)")
 
         try:
             res = run_turn(

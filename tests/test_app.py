@@ -190,9 +190,11 @@ def test_tiered_hints_can_be_switched_off(app):
     assert not at.exception
     assert not any((s.key or "").startswith("tier_") for s in at.segmented_control)  # selector hidden
     ask(at, "How do I compute the F1 score?")
-    assert "TIERED HINTS OFF" in fake.calls[0][0]["content"]
-    assert button(at, "More hints").disabled
-    assert any(c.value.startswith("Tiers off ·") for c in at.caption)
+    assert "explains things clearly" in fake.calls[0][0]["content"]
+    labels = [b.label for b in at.button]
+    assert "More hints" not in labels and "New question" not in labels  # tutor controls hidden
+    assert not any(t.key == "idea" for t in at.text_input)
+    assert any(c.value == "fake-model · " + c.value.split(" · ")[-1] for c in at.caption)  # no tier, no check
 
     chat = at.session_state["chat"]
     record = logbook.read(log_file(chat))[-1]

@@ -105,41 +105,38 @@ with st.container(horizontal=True, vertical_alignment="bottom"):
         help="Off: the tutor answers without hint levels. The guiding rules and the output check "
         "(at most 10 lines of code, no complete function) still apply.",
     )
-st.caption(
-    prompts.TIER_DESCRIPTIONS[chat["tier"]]
-    if tiers_on
-    else "Tiered hints are off: the tutor gives the help the question needs in one reply "
-    "(at most 10 lines of code, never a complete solution)."
-)
+st.caption(prompts.TIER_DESCRIPTIONS[chat["tier"]] if tiers_on else "Tiered hints are off: plain, complete answers.")
 
 # ---------------------------------------------------------------- conversation
 chat_ui.render(chat)
 
-# ---------------------------------------------------------------- bottom bar: hint buttons, idea, input
-with st.bottom:
-    with st.container(horizontal=True, vertical_alignment="center"):
-        st.space("stretch")
-        more = st.button(
-            "More hints",
-            icon=":material/lightbulb:",
-            type="tertiary",
-            disabled=chat["tier"] >= 3 or not chat["problem"] or not tiers_on,
-            help="Still stuck? Move up one hint tier on the same problem (1 → 2 → 3).",
+# ---------------------------------------------------------------- bottom bar: hint buttons and idea (tiered mode only)
+more = new = False
+if tiers_on:
+    with st.bottom:
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.space("stretch")
+            more = st.button(
+                "More hints",
+                icon=":material/lightbulb:",
+                type="tertiary",
+                disabled=chat["tier"] >= 3 or not chat["problem"],
+                help="Still stuck? Move up one hint tier on the same problem (1 → 2 → 3).",
+            )
+            new = st.button(
+                "New question",
+                icon=":material/restart_alt:",
+                type="tertiary",
+                disabled=not chat["problem"],
+                help="Start a different problem in this chat: the hint tier goes back to 1.",
+            )
+        st.text_input(
+            "Your idea first",
+            key="idea",
+            label_visibility="collapsed",
+            placeholder="Your idea first: what do you think, and what have you already tried?",
         )
-        new = st.button(
-            "New question",
-            icon=":material/restart_alt:",
-            type="tertiary",
-            disabled=not chat["problem"],
-            help="Start a different problem in this chat: the hint tier goes back to 1.",
-        )
-    st.text_input(
-        "Your idea first",
-        key="idea",
-        label_visibility="collapsed",
-        placeholder="Your idea first: what do you think, and what have you already tried?",
-    )
-question = st.chat_input(f"Ask about {project['name']}…" if project["id"] else "Ask the tutor…", submit_mode="disable")
+question = st.chat_input(f"Ask about {project['name']}…" if project["id"] else "Ask anything…", submit_mode="disable")
 question = question or ss.pop("pending", None)  # first question typed on the project page
 
 settings = state.model_settings()
