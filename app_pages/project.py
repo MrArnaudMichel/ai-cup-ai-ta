@@ -44,18 +44,8 @@ with side, st.container(border=True):
     with st.container(horizontal=True, vertical_alignment="center"):
         st.markdown("**Project settings**")
         st.space("stretch")
-        action = st.menu_button(
-            "Project actions",
-            ["Settings", "Delete project"],
-            icon=":material/more_horiz:",
-            type="tertiary",
-            key=f"project_menu_{project['id']}",
-            help="Instructions, stages, documents, examples, or delete the project",
-        )
-        if action == "Settings":
+        if st.button("Edit", icon=":material/edit:", type="tertiary", help="Instructions, stages, documents, examples"):
             dialogs.project_settings(project)
-        elif action == "Delete project":
-            dialogs.delete_project(project)
     st.markdown(":material/description: **Instructions**")
     st.caption(project["instructions"] or "None: the tutor helps with general programming and machine learning.")
     st.markdown(f":material/library_books: **Documents** ({len(docs)})")

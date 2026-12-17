@@ -67,11 +67,16 @@ if not chat["messages"]:
 
 # ---------------------------------------------------------------- hint tiers (toggle, also moved by the buttons)
 tier_key = f"tier_{chat['id']}"
+if chat.get("tier") not in prompts.TIER_NAMES:  # repair a chat saved with an invalid tier
+    chat["tier"] = 1
 if ss.get(tier_key) != chat["tier"]:  # "More hints" and "New question" change the tier in code
     ss[tier_key] = chat["tier"]
 
 
 def change_tier():
+    if ss[tier_key] not in prompts.TIER_NAMES:  # the browser can send no value when the picker is shown again
+        ss[tier_key] = chat["tier"]
+        return
     previous, chat["tier"] = chat["tier"], ss[tier_key]
     if chat["messages"]:
         store.save_chat(chat)

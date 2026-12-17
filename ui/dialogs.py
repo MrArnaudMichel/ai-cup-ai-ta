@@ -150,11 +150,6 @@ def _delete_project_form(project: dict):
         st.switch_page(state.PROJECTS_PAGE)
 
 
-@st.dialog("Delete project")
-def delete_project(project: dict):
-    _delete_project_form(project)
-
-
 @st.dialog("Rename chat")
 def rename_chat():
     chat = st.session_state.chat

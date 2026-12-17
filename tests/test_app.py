@@ -31,12 +31,6 @@ def ask(at, question, idea=""):
     assert not at.exception
 
 
-def choose(at, key, option):
-    """Pick an option of an st.menu_button."""
-    next(m for m in at.get("menu_button") if m.key == key).set_value(option).run()
-    assert not at.exception
-
-
 def log_file(chat):
     return config.log_dir() / (chat["project_id"] or "no_project") / f"chat_{chat['id']}.jsonl"
 
@@ -124,7 +118,7 @@ def test_blank_project_from_the_projects_page(app):
 def test_settings_edit_stages_and_documents(app):
     at, _ = app
     open_project_page(at)
-    choose(at, f"project_menu_{aicup_id()}", "Settings")
+    button(at, "Edit").click().run()
     uploader = next(u for u in at.get("file_uploader") if u.label == "Add documents")
     uploader.upload("course rules.md", b"# Rules\n\nReports are due on Friday.").run()
     button(at, "Add to project").click().run()
@@ -144,7 +138,7 @@ def test_settings_edit_stages_and_documents(app):
 def test_rejected_document_is_reported_on_the_page(app):
     at, _ = app
     open_project_page(at)
-    choose(at, f"project_menu_{aicup_id()}", "Settings")
+    button(at, "Edit").click().run()
     uploader = next(u for u in at.get("file_uploader") if u.label == "Add documents")
     uploader.upload("scan.pdf", tiny_pdf("")).run()  # a PDF without text, like a scanned image
     button(at, "Add to project").click().run()
@@ -217,7 +211,7 @@ def test_chat_without_project_uses_no_documents(app, monkeypatch):
     assert any(m.value == f"**{chat['title']}**" for m in at.markdown)  # title without a project breadcrumb
 
 
-def test_delete_project_from_its_card_keeps_its_logs(app):
+def test_delete_project_from_its_settings_keeps_its_logs(app):
     at, _ = app
     pid = aicup_id()
     open_project_page(at)
@@ -225,11 +219,29 @@ def test_delete_project_from_its_card_keeps_its_logs(app):
     ask(at, "What is scored?")
     log = log_file(at.session_state["chat"])
 
-    at.switch_page("app_pages/projects.py").run()
-    choose(at, f"card_menu_{pid}", "Delete project")
+    open_project_page(at)
+    assert not at.get("menu_button")  # no delete shortcut on the page: it lives in the settings
+    button(at, "Edit").click().run()
     at.checkbox(key=f"confirm_delete_{pid}").check().run()
     button(at, "Delete project").click().run()
     assert not at.exception
     assert Store(config.data_dir()).list_projects() == [] and log.exists()  # logs are the graded record
     assert at.session_state["chat"]["project_id"] is None  # its chat closed, a chat without project opened
     assert any(c.value.startswith("No project yet") for c in at.caption)
+
+
+def test_invalid_tier_is_repaired_and_ignored(app):
+    at, _ = app
+    ask(at, "Combien de jambes a un humain ?")
+    chat = at.session_state["chat"]
+    key = f"tier_{chat['id']}"
+    at.segmented_control(key=key).set_value(None).run()  # what a browser may send when the picker reappears
+    assert not at.exception and at.session_state["chat"]["tier"] == 1
+
+    store = Store(config.data_dir())
+    saved = store.load_chat(None, chat["id"]) | {"tier": None}  # a chat saved by the buggy version
+    store.save_chat(saved)
+    at.switch_page("app_pages/chats.py").run()
+    at.button(key=f"open_{chat['id']}").click().run()
+    assert not at.exception
+    assert at.session_state["chat"]["tier"] == 1 and at.segmented_control(key=key).value == 1
