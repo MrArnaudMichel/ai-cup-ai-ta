@@ -26,21 +26,8 @@ def show_upload_errors():
         st.error(error, title="Document not added", icon=":material/error:")
 
 
-def _parse_stages(text: str) -> tuple[list[str], dict[str, str]]:
-    """One stage per line, "Name: goal" (the goal is optional)."""
-    names, goals = [], {}
-    for line in text.splitlines():
-        name, _, goal = line.partition(":")
-        if name.strip():
-            names.append(name.strip())
-            if goal.strip():
-                goals[name.strip()] = goal.strip()
-    return names, goals
-
-
-def _format_stages(project: dict) -> str:
-    goals = state.store().stage_goals(project)
-    return "\n".join(f"{s}: {goals[s]}" if goals.get(s) else s for s in state.stages_of(project))
+def _parse_stages(text: str) -> list[str]:
+    return [line.strip() for line in text.splitlines() if line.strip()]
 
 
 @st.dialog("New project", width="medium")
@@ -88,16 +75,14 @@ def project_settings(project: dict):
             help="Added to the tutor's prompt in every chat of this project.",
         )
         stages = st.text_area(
-            "Work stages (one per line: name, then its goal after a colon)",
-            value=_format_stages(project),
-            height=180,
-            help="Each chat is tagged with one stage, saved in every log record. The goal of the current stage "
-            "is added to the tutor's prompt so its hints stay relevant.",
+            "Work stages (one per line)",
+            value="\n".join(state.stages_of(project)),
+            height=140,
+            help="Each chat is tagged with one stage, saved in every log record.",
         )
-        names, goals = _parse_stages(stages)
-        if st.button("Save", type="primary", disabled=not (name.strip() and names), key="save_general"):
+        if st.button("Save", type="primary", disabled=not (name.strip() and _parse_stages(stages)), key="save_general"):
             store.update_project(
-                project["id"], name=name.strip(), instructions=instructions.strip(), stages=names, stage_goals=goals
+                project["id"], name=name.strip(), instructions=instructions.strip(), stages=_parse_stages(stages)
             )
             st.rerun()
 

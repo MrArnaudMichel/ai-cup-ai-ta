@@ -58,23 +58,12 @@ def reset_problem(chat: dict, project: dict):
     state.store().save_chat(chat)
 
 
-def handle_turn(
-    text: str,
-    kind: str,
-    chat: dict,
-    project: dict,
-    settings: ModelSettings,
-    index: KnowledgeIndex | None,
-    idea: str,
-):
-    """Run one turn, then save the chat and append it to the log. kind: question, follow_up or more_hints.
-
-    idea is the student's own thinking, stated before every request (also before "More hints"), and logged.
-    """
+def handle_turn(text: str, kind: str, chat: dict, project: dict, settings: ModelSettings, index: KnowledgeIndex | None):
+    """Run one turn, then save the chat and append it to the log. kind: question, follow_up or more_hints."""
     first_of_problem = not chat["problem"]
     if first_of_problem:
         chat["problem"] = text
-    idea = idea.strip()
+    idea = "" if kind == "more_hints" else st.session_state.get("idea", "").strip()
     shown = f"{text}\n\n*My idea:* {idea}" if idea else text
     chat["messages"].append(_message("user", shown))
     with st.chat_message("user"):
@@ -97,7 +86,6 @@ def handle_turn(
                 settings=settings,
                 tier=chat["tier"],
                 stage=chat["stage"],
-                stage_goal=state.stage_goal(project, chat["stage"]),
                 index=index,
                 idea=idea,
                 history=chat["history"],

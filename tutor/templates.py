@@ -1,13 +1,13 @@
 """Project templates: a blank generic tutor, plus one folder per subject under templates/.
 
-templates/<id>/template.json   name, description, instructions, stages, stage_goals
+templates/<id>/template.json   name, description, instructions, stages
 templates/<id>/examples.md     example dialogues for the system prompt (optional)
 templates/<id>/knowledge/      documents copied into each new project (optional)
 templates/<id>/benchmark.json  benchmark questions for benchmark.py (optional)
 """
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from . import config, prompts
@@ -20,7 +20,6 @@ class Template:
     description: str
     instructions: str
     stages: tuple[str, ...]
-    stage_goals: dict[str, str] = field(default_factory=dict)
     examples: str = ""
     folder: Path | None = None
 
@@ -39,7 +38,6 @@ BLANK = Template(
     description="A generic guided tutor: describe your course or project and add your own documents.",
     instructions="",
     stages=tuple(prompts.DEFAULT_STAGES),
-    stage_goals=dict(prompts.DEFAULT_STAGE_GOALS),
 )
 
 
@@ -52,7 +50,6 @@ def _load(folder: Path) -> Template:
         description=meta.get("description", ""),
         instructions=meta.get("instructions", ""),
         stages=tuple(meta.get("stages") or prompts.DEFAULT_STAGES),
-        stage_goals=meta.get("stage_goals") or ({} if meta.get("stages") else dict(prompts.DEFAULT_STAGE_GOALS)),
         examples=examples.read_text(encoding="utf-8") if examples.exists() else "",
         folder=folder,
     )

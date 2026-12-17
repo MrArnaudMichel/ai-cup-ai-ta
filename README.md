@@ -37,13 +37,9 @@ The interface follows Claude's:
 - **Sidebar**: *New chat*, **Chats** (every conversation, searchable), **Projects**, your **Recents**, and the model
   settings at the bottom.
 - **Projects** page: one card per project. Open a card to see its chats and, on the right, its instructions, documents
-  and stages (**Edit** changes them). At the bottom, pick a stage, write your idea and ask to start a chat.
-- **Stage progress** tab of a project, counted from its logs: stages covered, own idea stated before every request,
-  questions per stage (2+ expected), and one reflection per stage with a word counter (150–200 words).
-  **Download stage log and reflections** exports a Markdown worksheet for the Stage 2 report.
+  and stages (**Edit** changes them). Type in the box at the bottom to start a chat in that project.
 - **Chat** page: the breadcrumb shows *Project / Chat*. A new chat lets you pick its project. Pick the stage you are
-  working on (its goal is shown and added to the prompt), write **your idea first**: the input and **More hints**
-  stay disabled until you do. Still stuck? Say what you tried, then **More hints**.
+  working on, write **your idea first** in the bar above the input, then ask. Still stuck? **More hints**.
   Under each reply: tier, model, latency, output-check result and sources. **Log** verifies and downloads the chat's log.
 
 Verify a log from the command line:
@@ -57,7 +53,7 @@ uv run python -m tutor.logbook verify logs/<project>/chat_<id>.jsonl
 A template is a folder in `templates/` that new projects can start from:
 
 ```
-templates/<id>/template.json   name, description, instructions, stages, stage_goals
+templates/<id>/template.json   name, description, instructions, stages
 templates/<id>/examples.md     example dialogues for the system prompt (optional)
 templates/<id>/knowledge/      documents copied into each new project (optional)
 templates/<id>/benchmark.json  questions for benchmark.py (optional)
@@ -104,7 +100,7 @@ logs/               conversation logs
 ## Development
 
 ```bash
-uv run pytest            # 49 tests, no Ollama needed
+uv run pytest            # 41 tests, no Ollama needed
 uv run ruff check .      # lint
 uv run ruff format .     # format
 uv run ty check          # types

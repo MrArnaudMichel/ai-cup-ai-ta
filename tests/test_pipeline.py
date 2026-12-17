@@ -56,10 +56,3 @@ def test_reply_language_is_set_by_code(fake_chat):
     run_turn("提交檔要用什麼格式？", settings=SETTINGS, tier=1, stage="Task", index=None)
     assert fake.calls[0][-1]["content"].endswith("Reply in English.")
     assert fake.calls[1][-1]["content"].endswith("Reply in Traditional Chinese.")
-
-
-def test_stage_goal_goes_into_the_system_prompt(fake_chat):
-    fake = fake_chat("Which classes are rare?")
-    run_turn("q", settings=SETTINGS, tier=1, stage="2. Data", stage_goal="Explore the class balance.", index=None)
-    system = fake.calls[0][0]["content"]
-    assert "stage of their work: 2. Data" in system and "Goal of this stage: Explore the class balance." in system

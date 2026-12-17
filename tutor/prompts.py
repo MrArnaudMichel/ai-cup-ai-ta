@@ -8,15 +8,6 @@ import re
 
 DEFAULT_STAGES = ["1. Understand", "2. Plan", "3. Build", "4. Debug", "5. Review"]
 
-# What the student works on at each stage: added to the prompt so hints stay relevant to that stage.
-DEFAULT_STAGE_GOALS = {
-    "1. Understand": "Understand the problem: what is asked, the inputs and outputs, the constraints and how it is graded.",
-    "2. Plan": "Plan the approach: break the problem into steps and choose methods and tools before coding.",
-    "3. Build": "Build the solution step by step and test each part on small examples.",
-    "4. Debug": "Find and fix what does not work: reproduce the problem, read the error, isolate the cause.",
-    "5. Review": "Review the result: check it against the requirements, analyse the errors and decide what to improve.",
-}
-
 GUIDING_RULES = """You are a guided teaching assistant. Your job is to guide the student to the answer, not to hand it over.
 The student does the thinking; you keep them moving.
 
@@ -69,14 +60,7 @@ TIER_INSTRUCTIONS = {
 MORE_HINT_MESSAGE = "I'm still stuck on the same problem. Can you give me the next hint?"
 
 
-def stage_block(stage: str, goal: str = "") -> str:
-    text = f"The student is currently at this stage of their work: {stage}."
-    if goal.strip():
-        text += f"\nGoal of this stage: {goal.strip()}\nKeep your hint relevant to this stage."
-    return text
-
-
-def build_system_prompt(tier: int, stage: str, instructions: str = "", examples: str = "", stage_goal: str = "") -> str:
+def build_system_prompt(tier: int, stage: str, instructions: str = "", examples: str = "") -> str:
     about = instructions.strip() or "No project description: help with general programming and machine learning."
     return "\n\n".join(
         [
@@ -85,7 +69,7 @@ def build_system_prompt(tier: int, stage: str, instructions: str = "", examples:
             "Example dialogues (follow the style, not the exact words; "
             "in real replies cite only the ids of the documents you actually received):\n"
             + (examples.strip() or DEFAULT_EXAMPLES),
-            f"{stage_block(stage, stage_goal)}\n{TIER_INSTRUCTIONS[tier]}",
+            f"The student is currently at this stage of their work: {stage}.\n{TIER_INSTRUCTIONS[tier]}",
         ]
     )
 
