@@ -19,7 +19,14 @@ dialogs.show_upload_errors()
 main, side = st.columns([2, 1], gap="large")
 
 with main:
-    st.title(project["name"])
+    with st.container(horizontal=True, vertical_alignment="center"):
+        st.title(project["name"])
+        st.space("stretch")
+        if st.button(
+            "New chat", icon=":material/edit_square:", key="project_new_chat", help="A new chat in this project"
+        ):
+            state.new_chat(project["id"])
+            st.switch_page(state.CHAT_PAGE)
     st.caption(state.project_summary(project, limit=240))
     st.space("small")
     st.subheader("Chats")

@@ -52,17 +52,20 @@ def open_project_page(at):
     assert not at.exception
 
 
-def test_first_run_opens_a_new_chat_without_project(app):
+def test_first_run_opens_a_plain_new_chat(app):
     at, _ = app
-    picker = at.selectbox(key=f"new_chat_project_{at.session_state['chat']['id']}")
-    assert picker.value is None and picker.options == ["No project", "AI CUP 2026"]
-    assert not any(b.label == "AI CUP 2026" for b in at.button)  # no breadcrumb without a project
+    assert at.session_state["chat"]["project_id"] is None
+    assert not any(s.label == "Project" for s in at.selectbox)  # New chat is just a chat: no project picker
+    assert not any(b.label == "AI CUP 2026" for b in at.button)  # and no breadcrumb
     tiers = at.segmented_control(key=f"tier_{at.session_state['chat']['id']}")
     assert tiers.label == "Hint tier" and tiers.options == ["1 · Direction", "2 · Specific hint", "3 · Short example"]
     assert tiers.value == 1
-    assert any(c.value.startswith("No project: general programming") for c in at.caption)
 
-    picker.set_value(aicup_id()).run()  # pick the project of the new chat
+
+def test_new_chat_from_a_project_page_is_in_that_project(app):
+    at, _ = app
+    open_project_page(at)
+    at.button(key="project_new_chat").click().run()
     assert not at.exception
     assert at.session_state["chat"]["project_id"] == aicup_id() and button(at, "AI CUP 2026")  # breadcrumb
     assert any("3 document(s)" in c.value for c in at.caption)
@@ -215,7 +218,8 @@ def test_chat_without_project_uses_no_documents(app, monkeypatch):
 def test_delete_project_from_its_card_keeps_its_logs(app):
     at, _ = app
     pid = aicup_id()
-    at.selectbox(key=f"new_chat_project_{at.session_state['chat']['id']}").set_value(pid).run()
+    open_project_page(at)
+    at.button(key="project_new_chat").click().run()
     ask(at, "What is scored?")
     log = log_file(at.session_state["chat"])
 

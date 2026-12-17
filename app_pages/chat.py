@@ -13,10 +13,6 @@ chat = ss.chat
 project = state.project_of(chat, projects)  # state.NO_PROJECT for a chat without a project
 
 
-def change_project(widget_key: str):
-    state.new_chat(ss[widget_key])
-
-
 # ---------------------------------------------------------------- header: Project / Chat title, log, options
 with st.container(horizontal=True, vertical_alignment="center"):
     if project["id"] and st.button(project["name"], icon=":material/folder:", type="tertiary", help="Open the project"):
@@ -51,27 +47,19 @@ with st.container(horizontal=True, vertical_alignment="center"):
 
 dialogs.show_upload_errors()
 
-# ---------------------------------------------------------------- empty chat: choose the project
+# ---------------------------------------------------------------- empty chat
+# New chat has no project; a project's page starts chats in that project.
 if not chat["messages"]:
     st.space("medium")
     st.markdown("## What are you working on?")
-    project_key = f"new_chat_project_{chat['id']}"
-    options = [None, *projects]
-    st.selectbox(
-        "Project",
-        options,
-        index=options.index(project["id"]),
-        format_func=lambda pid: projects[pid]["name"] if pid else "No project",
-        key=project_key,
-        on_change=change_project,
-        args=(project_key,),
-        help="A project gives the tutor its instructions and documents. Without one, it is a general tutor.",
-    )
     if project["id"]:
         doc_count = len(knowledge.list_files(store.knowledge_dir(project["id"])))
         about = f"{doc_count} document(s) in this project."
     else:
-        about = "No project: general programming and machine learning help, without documents."
+        about = (
+            "General programming and machine learning help. "
+            "To use a project's instructions and documents, start the chat from its page."
+        )
     st.caption(
         f"{about} Write your own idea first, then ask: the tutor guides you "
         "one hint at a time (direction, then a specific hint, then a short example)."

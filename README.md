@@ -38,7 +38,8 @@ The interface follows Claude's:
   settings at the bottom.
 - **Projects** page: one card per project. Open a card to see its chats and, on the right, its instructions, documents
   and stages (**Edit** changes them). Type in the box at the bottom to start a chat in that project.
-- **Chat** page: the breadcrumb shows *Project / Chat*. A new chat lets you pick its project. Pick the stage you are
+- **Chat** page: *New chat* is just a chat, without a project. To chat inside a project, open the project and use its
+  *New chat* button or its input box; the breadcrumb then shows *Project / Chat*. Pick the stage you are
   working on, write **your idea first** in the bar above the input, then ask. Still stuck? **More hints**.
   Under each reply: tier, model, latency, output-check result and sources. **Log** verifies and downloads the chat's log.
 
@@ -100,7 +101,7 @@ logs/               conversation logs
 ## Development
 
 ```bash
-uv run pytest            # 49 tests, no Ollama needed
+uv run pytest            # 50 tests, no Ollama needed
 uv run ruff check .      # lint
 uv run ruff format .     # format
 uv run ty check          # types
