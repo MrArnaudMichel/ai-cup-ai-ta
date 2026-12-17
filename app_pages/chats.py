@@ -42,4 +42,4 @@ with st.container(gap=None):
             if st.button(chat["title"] or "Untitled", type="tertiary", wrap=False, key=f"open_{chat['id']}"):
                 state.go_to_chat(chat)
             st.space("stretch")
-            st.caption(f":material/folder: {project} · {chat['stage']} · {state.when(chat['updated'])}")
+            st.caption(f":material/folder: {project} · {state.when(chat['updated'])}")

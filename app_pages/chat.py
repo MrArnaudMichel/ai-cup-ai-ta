@@ -11,9 +11,6 @@ store = state.store()
 projects = {p["id"]: p for p in store.list_projects()}
 chat = ss.chat
 project = projects[chat["project_id"]]
-stages = state.stages_of(project)
-if chat["stage"] not in stages:  # the project's stages were edited
-    chat["stage"] = stages[0]
 
 
 def change_project(widget_key: str):
@@ -54,7 +51,7 @@ with st.container(horizontal=True, vertical_alignment="center"):
 
 dialogs.show_upload_errors()
 
-# ---------------------------------------------------------------- empty chat: choose project and stage
+# ---------------------------------------------------------------- empty chat: choose the project
 if not chat["messages"]:
     st.space("medium")
     st.markdown("## What are you working on?")
@@ -74,40 +71,23 @@ if not chat["messages"]:
         "one hint at a time (direction, then a specific hint, then a short example)."
     )
 
-stage_key = f"stage_{chat['id']}"
-
-
-def save_stage():
-    chat["stage"] = ss[stage_key]
-    if chat["messages"]:
-        store.save_chat(chat)
-
-
-st.segmented_control(
-    "Stage",
-    stages,
-    default=chat["stage"],
-    key=stage_key,
-    required=True,
-    on_change=save_stage,
-    help="Saved with every turn of this chat.",
-)
+# ---------------------------------------------------------------- hint tiers (counted by code, see "More hints")
+with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+    for tier, name in prompts.TIER_NAMES.items():
+        st.badge(
+            f"Tier {tier} · {name}",
+            icon=":material/check:" if tier < chat["tier"] else None,
+            color="blue" if tier == chat["tier"] else ("green" if tier < chat["tier"] else "gray"),
+            help=prompts.TIER_DESCRIPTIONS[tier],
+        )
+st.caption(f"Tier {chat['tier']}/3 · {prompts.TIER_NAMES[chat['tier']]}: {prompts.TIER_DESCRIPTIONS[chat['tier']]}")
 
 # ---------------------------------------------------------------- conversation
 chat_ui.render(chat)
 
-# ---------------------------------------------------------------- bottom bar: hint tier, idea, input
+# ---------------------------------------------------------------- bottom bar: hint buttons, idea, input
 with st.bottom:
-    # The three hint tiers: the current one is highlighted, the next one is unlocked by "More hints".
-    with st.container(horizontal=True, vertical_alignment="center", gap="small"):
-        for tier, name in prompts.TIER_NAMES.items():
-            current = tier == chat["tier"]
-            st.badge(
-                f"Tier {tier} · {name}",
-                icon=":material/check:" if tier < chat["tier"] else None,
-                color="blue" if current else ("green" if tier < chat["tier"] else "gray"),
-                help=prompts.TIER_DESCRIPTIONS[tier],
-            )
+    with st.container(horizontal=True, vertical_alignment="center"):
         st.space("stretch")
         more = st.button(
             "More hints",
@@ -123,7 +103,6 @@ with st.bottom:
             disabled=not chat["problem"],
             help="Start a different problem in this chat: the hint tier goes back to 1.",
         )
-    st.caption(f"Tier {chat['tier']}/3 · {prompts.TIER_NAMES[chat['tier']]}: {prompts.TIER_DESCRIPTIONS[chat['tier']]}")
     st.text_input(
         "Your idea first",
         key="idea",

@@ -41,7 +41,13 @@ def test_first_run_opens_a_new_aicup_chat(app):
     at, _ = app
     assert at.selectbox(key=f"new_chat_project_{at.session_state['chat']['id']}").value  # project picker shown
     assert button(at, "AI CUP 2026")  # breadcrumb
-    assert at.segmented_control[0].value == "1. Task"
+    assert not at.segmented_control  # no stage selector: the hint tiers are shown instead
+    badges = [m.value for m in at.markdown if "-badge[" in m.value]  # st.badge renders as badge markdown
+    assert badges == [
+        ":blue-badge[Tier 1 · Direction]",
+        ":gray-badge[Tier 2 · Specific hint]",
+        ":gray-badge[Tier 3 · Short example]",
+    ]
     assert any("3 document(s)" in c.value for c in at.caption)
 
 
@@ -57,6 +63,7 @@ def test_question_then_more_hints_is_saved_logged_and_listed(app):
     assert not at.exception
     assert "TIER 2" in fake.calls[1][0]["content"]
     assert any(c.value.startswith("Tier 2/3 · Specific hint") for c in at.caption)
+    assert ":blue-badge[Tier 2 · Specific hint]" in [m.value for m in at.markdown]
 
     chat = at.session_state["chat"]
     log = config.log_dir() / chat["project_id"] / f"chat_{chat['id']}.jsonl"

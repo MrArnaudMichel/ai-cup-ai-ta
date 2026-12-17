@@ -29,7 +29,7 @@ with main:
                 if st.button(chat["title"] or "Untitled", type="tertiary", wrap=False, key=f"open_{chat['id']}"):
                     state.go_to_chat(chat)
                 st.space("stretch")
-                st.caption(f"{chat['stage']} · {state.when(chat['updated'])}")
+                st.caption(state.when(chat["updated"]))
 
 with side, st.container(border=True):
     with st.container(horizontal=True, vertical_alignment="center"):
