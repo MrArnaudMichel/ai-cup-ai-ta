@@ -56,7 +56,7 @@ def test_question_then_more_hints_is_saved_logged_and_listed(app):
     button(at, "More hints").click().run()
     assert not at.exception
     assert "TIER 2" in fake.calls[1][0]["content"]
-    assert any("Hint tier 2/3" in c.value for c in at.caption)
+    assert any(c.value.startswith("Tier 2/3 · Specific hint") for c in at.caption)
 
     chat = at.session_state["chat"]
     log = config.log_dir() / chat["project_id"] / f"chat_{chat['id']}.jsonl"

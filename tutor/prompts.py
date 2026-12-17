@@ -46,15 +46,23 @@ Log the gradient norm before clipping. How often is it above 1.0?
 Student: Can we submit the report as a Word file?
 TA: The course rules ask for a PDF report [course_rules#2], so export your document to PDF before uploading. Have you checked the other submission requirements in that section, such as the file name format?"""
 
+# The three hint tiers of the assignment. Code counts the tier (1 -> 2 -> 3, "More hints" button, reset by
+# "New question"); each tier adds its own fixed instruction to the prompt.
 TIER_NAMES = {1: "Direction", 2: "Specific hint", 3: "Short example"}
 
+TIER_DESCRIPTIONS = {
+    1: "Points where to look, with no specifics.",
+    2: "Names a concrete technique to try.",
+    3: "A few lines of code (10 at most), never the whole solution.",
+}
+
 TIER_INSTRUCTIONS = {
-    1: "HINT TIER 1 - DIRECTION ONLY: point to where the student should look (which data, part of the problem or step). "
-    "Name no specific technique, library call or parameter. Write no code at all.",
-    2: "HINT TIER 2 - SPECIFIC HINT: name one concrete technique, function or check to try and say why it helps. "
-    "You may mention a function name inline, but write no code block (at most 3 lines if unavoidable).",
-    3: "HINT TIER 3 - SHORT EXAMPLE: you may show ONE short code example of at most 10 lines that illustrates the key step. "
-    "Never a complete function, class or pipeline: the student must adapt and integrate it.",
+    1: "HINT TIER 1 - DIRECTION: only give a direction. Point to where the student should look "
+    "(which data, part of the problem or step), with no specifics: name no technique, library call or parameter, "
+    "and write no code.",
+    2: "HINT TIER 2 - SPECIFIC HINT: name one concrete technique to try and say why it helps. Write no code block.",
+    3: "HINT TIER 3 - SHORT EXAMPLE: show a few lines of code (10 at most) that illustrate the key step. "
+    "Never the whole solution, a complete function or a class: the student adapts and integrates it.",
 }
 
 MORE_HINT_MESSAGE = "I'm still stuck on the same problem. Can you give me the next hint?"

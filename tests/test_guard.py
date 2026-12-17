@@ -16,13 +16,15 @@ def test_more_than_ten_code_lines_is_blocked():
 
 def test_tier_limits():
     assert not guard.check_reply(fenced(1), tier=1).passed
-    assert guard.check_reply(fenced(3), tier=2).passed
-    assert not guard.check_reply(fenced(4), tier=2).passed
+    assert not guard.check_reply(fenced(1), tier=2).passed  # tier 2 names a technique, no code
+    assert guard.check_reply(
+        "Try class weights: `CrossEntropyLoss(weight=...)` gives rare classes more weight.", tier=2
+    ).passed
     assert guard.check_reply("Check how the labels are distributed per group.", tier=1).passed
 
 
 def test_blank_lines_do_not_count():
-    assert guard.check_reply("```\na = 1\n\n\nb = 2\n```", tier=2).code_lines == 2
+    assert guard.check_reply("```\na = 1\n\n\nb = 2\n```", tier=3).code_lines == 2
 
 
 def test_complete_function_is_blocked_even_if_short():

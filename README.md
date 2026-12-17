@@ -14,7 +14,7 @@ question ─► RAG on the project's documents ─► hint tier ─► local mod
 |---|---|
 | **Projects** | Like Claude projects: each one has its instructions, work stages, example dialogues, documents and chats. Start blank or from a template. |
 | **RAG** | Add Markdown, text or PDF documents to a project; answers cite the passages they use, e.g. `[course_rules#3]`. |
-| **Tiered hints** | *More hints* goes from a direction (tier 1) to a specific hint (tier 2) to a short example of ≤ 10 lines (tier 3); *New question* resets. |
+| **Tiered hints** | *More hints* goes from a direction (tier 1, no specifics) to a specific hint (tier 2, one concrete technique, no code) to a short example of ≤ 10 lines (tier 3); *New question* resets. |
 | **Output check** | Every reply is checked before display: too many code lines for the tier, a complete function or class, or a citation of a passage that was not retrieved → the model must answer again as a hint (2 retries), then the code is removed. |
 | **Logs** | One append-only JSONL log per chat with time, stage, tier, sources and check results; a SHA-256 hash chain makes any edit detectable. |
 | **Benchmark** | Runs a template's question set and writes a sheet to compare with GPT / Claude. |

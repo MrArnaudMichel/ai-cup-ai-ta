@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 # Hard limit from the Stage 1 rubric: more than 10 code lines is never allowed.
 MAX_CODE_LINES = 10
 # Tighter limits per hint tier: tier 1 = direction only, tier 2 = named technique, tier 3 = short example.
-TIER_CODE_LIMITS = {1: 0, 2: 3, 3: MAX_CODE_LINES}
+TIER_CODE_LIMITS = {1: 0, 2: 0, 3: MAX_CODE_LINES}  # code only at tier 3, as in the assignment
 
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
 DEF_RE = re.compile(r"^(\s*)(async\s+def|def)\s+\w+\s*\(.*\)\s*(->[^:]*)?:\s*(.*)$")

@@ -98,15 +98,23 @@ chat_ui.render(chat)
 
 # ---------------------------------------------------------------- bottom bar: hint tier, idea, input
 with st.bottom:
-    with st.container(horizontal=True, vertical_alignment="center"):
-        st.caption(f"Hint tier {chat['tier']}/3 · {prompts.TIER_NAMES[chat['tier']]}")
+    # The three hint tiers: the current one is highlighted, the next one is unlocked by "More hints".
+    with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+        for tier, name in prompts.TIER_NAMES.items():
+            current = tier == chat["tier"]
+            st.badge(
+                f"Tier {tier} · {name}",
+                icon=":material/check:" if tier < chat["tier"] else None,
+                color="blue" if current else ("green" if tier < chat["tier"] else "gray"),
+                help=prompts.TIER_DESCRIPTIONS[tier],
+            )
         st.space("stretch")
         more = st.button(
             "More hints",
             icon=":material/lightbulb:",
             type="tertiary",
             disabled=chat["tier"] >= 3 or not chat["problem"],
-            help="Still stuck? Move up one hint tier on the same problem.",
+            help="Still stuck? Move up one hint tier on the same problem (1 → 2 → 3).",
         )
         new = st.button(
             "New question",
@@ -115,6 +123,7 @@ with st.bottom:
             disabled=not chat["problem"],
             help="Start a different problem in this chat: the hint tier goes back to 1.",
         )
+    st.caption(f"Tier {chat['tier']}/3 · {prompts.TIER_NAMES[chat['tier']]}: {prompts.TIER_DESCRIPTIONS[chat['tier']]}")
     st.text_input(
         "Your idea first",
         key="idea",
