@@ -34,8 +34,8 @@ other course or project.
 
 The interface follows Claude's:
 
-- **Sidebar**: *New chat*, **Chats** (every conversation, searchable), **Projects**, your **Recents**, and the model
-  settings at the bottom.
+- **Sidebar**: *New chat*, then **Projects** and **Chats** as collapsible lists (chevron) that scroll inside their
+  section so the sidebar fits the window, links to the full pages, and the model settings at the bottom.
 - **Projects** page: one card per project. Open a card to see its chats and, on the right, its instructions, documents
   and stages (**Edit** changes them). Type in the box at the bottom to start a chat in that project.
 - **Chat** page: *New chat* is just a chat, without a project. To chat inside a project, open the project and use its

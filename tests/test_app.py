@@ -50,7 +50,7 @@ def test_first_run_opens_a_plain_new_chat(app):
     at, _ = app
     assert at.session_state["chat"]["project_id"] is None
     assert not any(s.label == "Project" for s in at.selectbox)  # New chat is just a chat: no project picker
-    assert not any(b.label == "AI CUP 2026" for b in at.button)  # and no breadcrumb
+    assert not any(b.label == "AI CUP 2026" for b in at.main.button)  # and no breadcrumb
     tiers = at.segmented_control(key=f"tier_{at.session_state['chat']['id']}")
     assert tiers.label == "Hint tier" and tiers.options == ["1 · Direction", "2 · Specific hint", "3 · Short example"]
     assert tiers.value == 1
@@ -61,7 +61,9 @@ def test_new_chat_from_a_project_page_is_in_that_project(app):
     open_project_page(at)
     at.button(key="project_new_chat").click().run()
     assert not at.exception
-    assert at.session_state["chat"]["project_id"] == aicup_id() and button(at, "AI CUP 2026")  # breadcrumb
+    assert at.session_state["chat"]["project_id"] == aicup_id() and any(
+        b.label == "AI CUP 2026" for b in at.main.button
+    )
     assert any("3 document(s)" in c.value for c in at.caption)
 
 
@@ -245,3 +247,12 @@ def test_invalid_tier_is_repaired_and_ignored(app):
     at.button(key=f"open_{chat['id']}").click().run()
     assert not at.exception
     assert at.session_state["chat"]["tier"] == 1 and at.segmented_control(key=key).value == 1
+
+
+def test_sidebar_lists_projects_above_chats(app):
+    at, _ = app
+    ask(at, "What is overfitting?")
+    expanders = [e.label for e in at.sidebar.expander]
+    assert expanders[:2] == ["Projects (1)", "Chats (1)"]  # projects first, each a collapsible list
+    at.sidebar.button(key=f"side_project_{aicup_id()}").click().run()
+    assert not at.exception and at.title[0].value == "AI CUP 2026"
