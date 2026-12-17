@@ -71,16 +71,52 @@ if not chat["messages"]:
         "one hint at a time (direction, then a specific hint, then a short example)."
     )
 
-# ---------------------------------------------------------------- hint tiers (counted by code, see "More hints")
-with st.container(horizontal=True, vertical_alignment="center", gap="small"):
-    for tier, name in prompts.TIER_NAMES.items():
-        st.badge(
-            f"Tier {tier} · {name}",
-            icon=":material/check:" if tier < chat["tier"] else None,
-            color="blue" if tier == chat["tier"] else ("green" if tier < chat["tier"] else "gray"),
-            help=prompts.TIER_DESCRIPTIONS[tier],
+# ---------------------------------------------------------------- hint tiers (toggle, also moved by the buttons)
+tier_key = f"tier_{chat['id']}"
+if ss.get(tier_key) != chat["tier"]:  # "More hints" and "New question" change the tier in code
+    ss[tier_key] = chat["tier"]
+
+
+def change_tier():
+    previous, chat["tier"] = chat["tier"], ss[tier_key]
+    if chat["messages"]:
+        store.save_chat(chat)
+        state.chat_log(chat).append(
+            "tier_change",
+            project=project["name"],
+            chat=chat["title"],
+            stage=chat["stage"],
+            previous_tier=previous,
+            tier=chat["tier"],
         )
-st.caption(f"Tier {chat['tier']}/3 · {prompts.TIER_NAMES[chat['tier']]}: {prompts.TIER_DESCRIPTIONS[chat['tier']]}")
+
+
+# The tiered-hint system can be switched off (session-wide): no tier instruction, no "More hints".
+with st.container(horizontal=True, vertical_alignment="bottom"):
+    if tiers_on := ss.get("tiers_on", True):
+        st.segmented_control(
+            "Hint tier",
+            list(prompts.TIER_NAMES),
+            format_func=lambda t: f"{t} · {prompts.TIER_NAMES[t]}",
+            key=tier_key,
+            required=True,
+            on_change=change_tier,
+            help="Level of help for the next reply. Saved in every log record.",
+        )
+    st.space("stretch")
+    st.toggle(
+        "Tiered hints",
+        value=True,
+        key="tiers_on",
+        help="Off: the tutor answers without hint levels. The guiding rules and the output check "
+        "(at most 10 lines of code, no complete function) still apply.",
+    )
+st.caption(
+    prompts.TIER_DESCRIPTIONS[chat["tier"]]
+    if tiers_on
+    else "Tiered hints are off: the tutor gives the help the question needs in one reply "
+    "(at most 10 lines of code, never a complete solution)."
+)
 
 # ---------------------------------------------------------------- conversation
 chat_ui.render(chat)
@@ -93,7 +129,7 @@ with st.bottom:
             "More hints",
             icon=":material/lightbulb:",
             type="tertiary",
-            disabled=chat["tier"] >= 3 or not chat["problem"],
+            disabled=chat["tier"] >= 3 or not chat["problem"] or not tiers_on,
             help="Still stuck? Move up one hint tier on the same problem (1 → 2 → 3).",
         )
         new = st.button(
@@ -121,4 +157,5 @@ elif more:
     chat["tier"] += 1
     chat_ui.handle_turn(prompts.MORE_HINT_MESSAGE, "more_hints", chat, project, settings, index)
 elif question:
-    chat_ui.handle_turn(question, "follow_up" if chat["problem"] else "question", chat, project, settings, index)
+    kind = "follow_up" if chat["problem"] else "question"
+    chat_ui.handle_turn(question, kind, chat, project, settings, index, tiers_on=tiers_on)

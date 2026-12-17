@@ -41,13 +41,9 @@ def test_first_run_opens_a_new_aicup_chat(app):
     at, _ = app
     assert at.selectbox(key=f"new_chat_project_{at.session_state['chat']['id']}").value  # project picker shown
     assert button(at, "AI CUP 2026")  # breadcrumb
-    assert not at.segmented_control  # no stage selector: the hint tiers are shown instead
-    badges = [m.value for m in at.markdown if "-badge[" in m.value]  # st.badge renders as badge markdown
-    assert badges == [
-        ":blue-badge[Tier 1 · Direction]",
-        ":gray-badge[Tier 2 · Specific hint]",
-        ":gray-badge[Tier 3 · Short example]",
-    ]
+    tiers = at.segmented_control(key=f"tier_{at.session_state['chat']['id']}")
+    assert tiers.label == "Hint tier" and tiers.options == ["1 · Direction", "2 · Specific hint", "3 · Short example"]
+    assert tiers.value == 1
     assert any("3 document(s)" in c.value for c in at.caption)
 
 
@@ -62,8 +58,8 @@ def test_question_then_more_hints_is_saved_logged_and_listed(app):
     button(at, "More hints").click().run()
     assert not at.exception
     assert "TIER 2" in fake.calls[1][0]["content"]
-    assert any(c.value.startswith("Tier 2/3 · Specific hint") for c in at.caption)
-    assert ":blue-badge[Tier 2 · Specific hint]" in [m.value for m in at.markdown]
+    assert at.segmented_control(key=f"tier_{at.session_state['chat']['id']}").value == 2  # follows the button
+    assert any(c.value == "Names a concrete technique to try." for c in at.caption)
 
     chat = at.session_state["chat"]
     log = config.log_dir() / chat["project_id"] / f"chat_{chat['id']}.jsonl"
@@ -147,3 +143,36 @@ def test_cached_store_follows_code_reloads(app):
     assert not at.exception
     assert tutor.store.Store is not old_class
     assert type(ui.state.store()) is tutor.store.Store
+
+
+def test_tier_toggle_sets_the_next_reply_tier_and_is_logged(app):
+    at, fake = app
+    ask(at, "How do I compute the F1 score?")
+    chat_id = at.session_state["chat"]["id"]
+    at.segmented_control(key=f"tier_{chat_id}").set_value(3).run()
+    assert not at.exception and at.session_state["chat"]["tier"] == 3
+    ask(at, "Show me the key step.")
+    assert "TIER 3" in fake.calls[1][0]["content"]
+
+    chat = at.session_state["chat"]
+    records = logbook.read(config.log_dir() / chat["project_id"] / f"chat_{chat['id']}.jsonl")
+    assert [r["event"] for r in records] == ["turn", "tier_change", "turn"]
+    assert (records[1]["previous_tier"], records[1]["tier"], records[2]["tier"]) == (1, 3, 3)
+
+
+def test_tiered_hints_can_be_switched_off(app):
+    at, fake = app
+    at.toggle(key="tiers_on").set_value(False).run()
+    assert not at.exception
+    assert not any((s.key or "").startswith("tier_") for s in at.segmented_control)  # selector hidden
+    ask(at, "How do I compute the F1 score?")
+    assert "TIERED HINTS OFF" in fake.calls[0][0]["content"]
+    assert button(at, "More hints").disabled
+    assert any(c.value.startswith("Tiers off ·") for c in at.caption)
+
+    chat = at.session_state["chat"]
+    record = logbook.read(config.log_dir() / chat["project_id"] / f"chat_{chat['id']}.jsonl")[-1]
+    assert record["tiered_hints"] is False and record["tier"] == 0
+
+    at.toggle(key="tiers_on").set_value(True).run()  # back on: the chat's own tier again
+    assert at.segmented_control(key=f"tier_{chat['id']}").value == 1

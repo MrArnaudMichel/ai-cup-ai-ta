@@ -65,6 +65,23 @@ TIER_INSTRUCTIONS = {
     "Never the whole solution, a complete function or a class: the student adapts and integrates it.",
 }
 
+# Tier 0: the tiered-hint system is switched off. The guiding rules and the output check still apply.
+TIERS_OFF = 0
+TIERS_OFF_NAME = "Tiers off"
+TIERS_OFF_INSTRUCTION = (
+    "TIERED HINTS OFF: give the help the question needs in one reply, without holding back to a hint level. "
+    "Code is allowed, at most 10 lines and never a complete function, class or solution."
+)
+
+
+def tier_name(tier: int) -> str:
+    return TIER_NAMES.get(tier, TIERS_OFF_NAME)
+
+
+def tier_instruction(tier: int) -> str:
+    return TIER_INSTRUCTIONS.get(tier, TIERS_OFF_INSTRUCTION)
+
+
 MORE_HINT_MESSAGE = "I'm still stuck on the same problem. Can you give me the next hint?"
 
 
@@ -77,7 +94,7 @@ def build_system_prompt(tier: int, stage: str, instructions: str = "", examples:
             "Example dialogues (follow the style, not the exact words; "
             "in real replies cite only the ids of the documents you actually received):\n"
             + (examples.strip() or DEFAULT_EXAMPLES),
-            f"The student is currently at this stage of their work: {stage}.\n{TIER_INSTRUCTIONS[tier]}",
+            f"The student is currently at this stage of their work: {stage}.\n{tier_instruction(tier)}",
         ]
     )
 
@@ -115,8 +132,8 @@ def redo_instruction(tier: int, reasons: list[str], allowed_ids: list[str]) -> s
     return (
         "Your previous reply was blocked by the output check before the student saw it, because: "
         + "; ".join(reasons)
-        + ". Rewrite it as a hint. "
-        + TIER_INSTRUCTIONS[tier]
+        + (". Rewrite it as a hint. " if tier in TIER_INSTRUCTIONS else ". Rewrite it within these limits. ")
+        + tier_instruction(tier)
         + cite
         + " Do not mention the output check."
     )

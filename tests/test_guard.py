@@ -59,3 +59,10 @@ def test_citation_to_unretrieved_passage_is_blocked():
     assert guard.check_reply(reply, 1, ["overview#8"]).reasons == ["cites passages that were not retrieved: overview#5"]
     assert guard.check_reply(reply, 1, ["overview#5", "overview#8"]).passed
     assert "#5" not in guard.strip_unknown_citations(reply, ["overview#8"])
+
+
+def test_tiers_off_keeps_the_basic_check():
+    """Tier 0 (tiered hints switched off): the assignment's basic rule, at most 10 lines and no full function."""
+    assert guard.check_reply(fenced(10), tier=0).passed
+    assert not guard.check_reply(fenced(11), tier=0).passed
+    assert not guard.check_reply("def score(x): return x * 2", tier=0).passed

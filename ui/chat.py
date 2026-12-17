@@ -6,7 +6,7 @@ import requests
 import streamlit as st
 
 from tutor.pipeline import ModelSettings, run_turn
-from tutor.prompts import TIER_NAMES
+from tutor.prompts import TIERS_OFF, tier_name
 from tutor.rag import KnowledgeIndex
 from tutor.store import chat_title
 
@@ -20,10 +20,9 @@ def _message(role: str, content: str, **extra) -> dict:
 def render_meta(meta: dict):
     redo = len(meta["attempts"]) - 1
     check = "redacted" if meta["redacted"] else ("passed" if redo == 0 else f"passed after {redo} redo")
-    st.caption(
-        f"Tier {meta['tier']} · {TIER_NAMES[meta['tier']]} · {meta['model']} · "
-        f"{meta['latency_s']:.1f} s · output check: {check}"
-    )
+    tier = meta["tier"]
+    level = f"Tier {tier} · {tier_name(tier)}" if tier else tier_name(tier)
+    st.caption(f"{level} · {meta['model']} · {meta['latency_s']:.1f} s · output check: {check}")
     if meta["sources"]:
         with st.expander(f"Sources ({len(meta['sources'])})", icon=":material/menu_book:"):
             for s in meta["sources"]:
@@ -58,8 +57,20 @@ def reset_problem(chat: dict, project: dict):
     state.store().save_chat(chat)
 
 
-def handle_turn(text: str, kind: str, chat: dict, project: dict, settings: ModelSettings, index: KnowledgeIndex | None):
-    """Run one turn, then save the chat and append it to the log. kind: question, follow_up or more_hints."""
+def handle_turn(
+    text: str,
+    kind: str,
+    chat: dict,
+    project: dict,
+    settings: ModelSettings,
+    index: KnowledgeIndex | None,
+    tiers_on: bool = True,
+):
+    """Run one turn, then save the chat and append it to the log. kind: question, follow_up or more_hints.
+
+    With tiers_on False the tiered-hint system is skipped (tier 0): guiding rules and output check still apply.
+    """
+    tier = chat["tier"] if tiers_on else TIERS_OFF
     first_of_problem = not chat["problem"]
     if first_of_problem:
         chat["problem"] = text
@@ -78,13 +89,13 @@ def handle_turn(text: str, kind: str, chat: dict, project: dict, settings: Model
             nonlocal tokens
             tokens += 1
             if tokens % 15 == 0:
-                status.caption(f"Writing a tier-{chat['tier']} hint… {tokens} tokens (checked before display)")
+                status.caption(f"Writing the reply ({tier_name(tier)})… {tokens} tokens (checked before display)")
 
         try:
             res = run_turn(
                 text,
                 settings=settings,
-                tier=chat["tier"],
+                tier=tier,
                 stage=chat["stage"],
                 index=index,
                 idea=idea,
@@ -130,6 +141,7 @@ def handle_turn(text: str, kind: str, chat: dict, project: dict, settings: Model
         chat=chat["title"],
         stage=chat["stage"],
         kind=kind,
+        tiered_hints=tiers_on,
         tier=res.tier,
         problem=chat["problem"],
         student_idea=idea,

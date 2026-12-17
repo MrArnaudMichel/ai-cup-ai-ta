@@ -56,3 +56,10 @@ def test_reply_language_is_set_by_code(fake_chat):
     run_turn("提交檔要用什麼格式？", settings=SETTINGS, tier=1, stage="Task", index=None)
     assert fake.calls[0][-1]["content"].endswith("Reply in English.")
     assert fake.calls[1][-1]["content"].endswith("Reply in Traditional Chinese.")
+
+
+def test_tiers_off_prompt_has_no_hint_level(fake_chat):
+    fake = fake_chat("Here is the idea in full.")
+    res = run_turn("q", settings=SETTINGS, tier=0, stage="Build", index=None)
+    system = fake.calls[0][0]["content"]
+    assert res.tier == 0 and "TIERED HINTS OFF" in system and "HINT TIER" not in system
