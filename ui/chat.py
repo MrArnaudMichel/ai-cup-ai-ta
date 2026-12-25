@@ -156,6 +156,7 @@ def handle_turn(
         stage=chat["stage"],
         kind=kind,
         tiered_hints=tiers_on,
+        debug_mode=state.debug_mode(),
         tier=res.tier,
         problem=chat["problem"],
         student_idea=idea,

@@ -73,8 +73,12 @@ if ss.get(tier_key) != chat["tier"]:  # "More hints" and "New question" change t
     ss[tier_key] = chat["tier"]
 
 
+debug = state.debug_mode()
+
+
 def change_tier():
-    if ss[tier_key] not in prompts.TIER_NAMES:  # the browser can send no value when the picker is shown again
+    # Only debug mode picks a tier directly; the browser can also send no value when the picker is shown again.
+    if not debug or ss[tier_key] not in prompts.TIER_NAMES:
         ss[tier_key] = chat["tier"]
         return
     previous, chat["tier"] = chat["tier"], ss[tier_key]
@@ -100,7 +104,9 @@ with st.container(horizontal=True, vertical_alignment="bottom"):
             key=tier_key,
             required=True,
             on_change=change_tier,
-            help="Level of help for the next reply. Saved in every log record.",
+            disabled=not debug,
+            help="Level of help for the next reply. Saved in every log record. "
+            + ("Debug mode: pick any tier." if debug else "It moves one tier at a time, with More hints."),
         )
     st.space("stretch")
     st.toggle(

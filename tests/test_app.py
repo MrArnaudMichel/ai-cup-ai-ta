@@ -178,6 +178,39 @@ def test_tier_toggle_sets_the_next_reply_tier_and_is_logged(app):
     records = logbook.read(log_file(chat))
     assert [r["event"] for r in records] == ["turn", "tier_change", "turn"]
     assert (records[1]["previous_tier"], records[1]["tier"], records[2]["tier"]) == (1, 3, 3)
+    assert records[0]["debug_mode"] is True  # debug mode (on by default) is what allowed the jump
+
+
+def test_without_debug_mode_hints_go_one_tier_at_a_time(app):
+    at, fake = app
+    at.sidebar.toggle(key="debug_mode").set_value(False).run()
+    ask(at, "How do I compute the F1 score?")
+    chat_id = at.session_state["chat"]["id"]
+    tiers = at.segmented_control(key=f"tier_{chat_id}")
+    assert tiers.disabled  # shown, but not a shortcut to tier 3
+    at.session_state[f"tier_{chat_id}"] = 3  # forced anyway, as a crafted request would: ignored
+    at.run()
+    assert not at.exception and at.session_state["chat"]["tier"] == 1
+
+    button(at, "More hints").click().run()
+    assert at.session_state["chat"]["tier"] == 2 and "TIER 2" in fake.calls[1][0]["content"]
+    button(at, "More hints").click().run()
+    assert at.session_state["chat"]["tier"] == 3 and button(at, "More hints").disabled
+
+    records = logbook.read(log_file(at.session_state["chat"]))
+    assert [(r["event"], r["tier"], r["debug_mode"]) for r in records] == [
+        ("turn", 1, False),
+        ("turn", 2, False),
+        ("turn", 3, False),
+    ]
+
+
+def test_debug_mode_default_comes_from_the_environment(isolated_dirs, fake_chat, monkeypatch):
+    monkeypatch.setenv("TUTOR_DEBUG", "0")
+    monkeypatch.setattr("tutor.llm.list_models", lambda: ["fake-model"])
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    assert not at.exception and at.sidebar.toggle(key="debug_mode").value is False
+    assert at.segmented_control(key=f"tier_{at.session_state['chat']['id']}").disabled
 
 
 def test_tiered_hints_can_be_switched_off(app):

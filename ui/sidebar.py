@@ -71,3 +71,10 @@ def render():
             st.toggle("Search project documents (RAG)", value=True, key="rag_on")
             st.slider("Passages per question (top-k)", 1, 8, 4, key="top_k")
             st.slider("Temperature", 0.0, 1.0, 0.2, 0.1, key="temperature")
+            st.toggle(
+                "Debug mode",
+                value=config.debug_default(),
+                key="debug_mode",
+                help="On: pick any hint tier directly, to test the tutor. Off: hints go one tier at a time, "
+                "only with More hints (1 → 2 → 3). The log records the mode of every turn.",
+            )

@@ -18,5 +18,10 @@ def log_dir() -> Path:
     return Path(os.environ.get("TUTOR_LOG_DIR", ROOT / "logs"))
 
 
+def debug_default() -> bool:
+    """Debug mode on by default while the AI TA is being tested; TUTOR_DEBUG=0 starts it off (one tier at a time)."""
+    return os.environ.get("TUTOR_DEBUG", "1") != "0"
+
+
 def ollama_url() -> str:
     return os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")

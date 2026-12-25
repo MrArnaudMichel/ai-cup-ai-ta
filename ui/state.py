@@ -69,6 +69,11 @@ def model_settings() -> ModelSettings:
     return ModelSettings(model=model, temperature=ss.get("temperature", 0.2), top_k=ss.get("top_k", 4), think=think)
 
 
+def debug_mode() -> bool:
+    """Debug mode: the hint tier can be picked directly. Off: only "More hints" moves it, one tier at a time."""
+    return st.session_state.get("debug_mode", config.debug_default())
+
+
 # ---------------------------------------------------------------- small helpers
 def _log_folder(chat: dict) -> Path:
     return config.log_dir() / (chat["project_id"] or NO_PROJECT_LOGS)
