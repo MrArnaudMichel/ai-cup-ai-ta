@@ -256,25 +256,3 @@ def test_sidebar_lists_projects_above_chats(app):
     assert expanders[:2] == ["Projects (1)", "Chats (1)"]  # projects first, each a collapsible list
     at.sidebar.button(key=f"side_project_{aicup_id()}").click().run()
     assert not at.exception and at.title[0].value == "AI CUP 2026"
-
-
-def test_stage_is_chosen_in_the_chat_and_logged(app):
-    """The log must show which AI CUP stage each turn belongs to (stage coverage)."""
-    at, fake = app
-    open_project_page(at)
-    at.button(key="project_new_chat").click().run()
-    chat = at.session_state["chat"]
-    stage = at.selectbox(key=f"stage_{chat['id']}")
-    assert stage.value == "1. Task" and len(stage.options) == 5
-    stage.set_value("3. Modeling").run()
-    ask(at, "My crack recall is low.")
-    assert "3. Modeling" in fake.calls[0][0]["content"]
-    at.selectbox(key=f"stage_{chat['id']}").set_value("4. Submission").run()
-    ask(at, "Is my file valid?")
-    records = logbook.read(log_file(chat))
-    assert [(r["event"], r["stage"]) for r in records] == [
-        ("turn", "3. Modeling"),
-        ("stage_change", "4. Submission"),
-        ("turn", "4. Submission"),
-    ]
-    assert logbook.verify(log_file(chat))[0]

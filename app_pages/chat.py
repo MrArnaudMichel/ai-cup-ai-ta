@@ -65,28 +65,6 @@ if not chat["messages"]:
         "one hint at a time (direction, then a specific hint, then a short example)."
     )
 
-# ---------------------------------------------------------------- work stage (logged with every turn)
-stages = state.stages_of(project)
-if chat["stage"] not in stages:  # the project's stages were edited
-    chat["stage"] = stages[0]
-stage_key = f"stage_{chat['id']}"
-if ss.get(stage_key) != chat["stage"]:
-    ss[stage_key] = chat["stage"]
-
-
-def change_stage():
-    previous, chat["stage"] = chat["stage"], ss[stage_key]
-    if chat["messages"]:
-        store.save_chat(chat)
-        state.chat_log(chat).append(
-            "stage_change",
-            project=project["name"],
-            chat=chat["title"],
-            previous_stage=previous,
-            stage=chat["stage"],
-        )
-
-
 # ---------------------------------------------------------------- hint tiers (toggle, also moved by the buttons)
 tier_key = f"tier_{chat['id']}"
 if chat.get("tier") not in prompts.TIER_NAMES:  # repair a chat saved with an invalid tier
@@ -114,15 +92,6 @@ def change_tier():
 
 # The tiered-hint system can be switched off (session-wide): no tier instruction, no "More hints".
 with st.container(horizontal=True, vertical_alignment="bottom"):
-    if project["id"]:
-        st.selectbox(
-            "Stage",
-            stages,
-            key=stage_key,
-            on_change=change_stage,
-            width=170,
-            help="The stage of the work you are on. Saved in every log record.",
-        )
     if tiers_on := ss.get("tiers_on", True):
         st.segmented_control(
             "Hint tier",
