@@ -1,0 +1,101 @@
+[
+ {
+  "id": "T1",
+  "stage": "1. Task",
+  "question": "Should my crack polygon cover only the cracked area or the whole solar module, and how does that change my score?",
+  "idea": "I think every anomaly is labelled on the whole module, so I want to segment modules first and classify them after.",
+  "idea_source": "HW6 final report (TEAM_12250), section 2.2",
+  "reference": "Whole module. A defect-only box gives IoU < 0.5: low TIoU and the reason is never scored.",
+  "hints": false
+ },
+ {
+  "id": "T2",
+  "stage": "1. Task",
+  "question": "A friend has F1_TEXT = 1.0 and mine is 0.92. How is F1_TEXT computed, and what limits my score?",
+  "idea": "My friend got 1.0 quite easily, so I think I am missing something simple in the text.",
+  "idea_source": "own message, HW6 session, 2026-12-01 13:34 (Taiwan time)",
+  "reference": "Best BERTScore against the hidden references of the cause category, harmonic mean over categories, then clip((raw-0.30)/0.40). The weakest category limits it; raw >= 0.70 already gives 1.0. In HW6, replacing own paraphrases with training-set reasons moved F1_TEXT from 0.92 to 1.0.",
+  "hints": true
+ },
+ {
+  "id": "D1",
+  "stage": "2. Data",
+  "question": "200 of the 696 test IR images use a colour palette, but all the training IR images are grayscale. What should I do?",
+  "idea": "I want to estimate the palette from the test images, convert them back to grayscale and match the histogram to the training images.",
+  "idea_source": "HW6 final report (TEAM_12250), section 2.6(a)",
+  "reference": "Domain shift: normalise the test images automatically and/or make training images look like the test ones. HW6 did both (palette inversion, round-trip training). No manual labelling.",
+  "hints": true
+ },
+ {
+  "id": "D2",
+  "stage": "2. Data",
+  "question": "There are 12 flight groups and most groups contain only one type of anomaly. How should I split train and validation?",
+  "idea": "A split by whole group looks too pessimistic, so I want to cluster near-identical frames into sub-sequences and spread those over 4 folds.",
+  "idea_source": "HW6 final report (TEAM_12250), section 4.5",
+  "reference": "Never a random frame split. Official advice is by group. Sub-sequences avoid near-duplicates but stay somewhat optimistic (same flight on both sides): HW6 says so and keeps 4 whole groups out for segmentation.",
+  "hints": false
+ },
+ {
+  "id": "M1",
+  "stage": "3. Modeling",
+  "question": "My TIoU_hotspot is stuck at 0.65 while TIoU_crack is 0.95. What should I change?",
+  "idea": "I want to try big R&D ideas for the hotspots first and only fine-tune afterwards, instead of small safe improvements.",
+  "idea_source": "own message, HW6 session, 2026-11-29 16:06 (Taiwan time)",
+  "reference": "Diagnose first: in HW6 almost all the loss was on the 200 pseudo-colour test images. Self-training on them helped (0.515 -> 0.597, 0.654 with 4 models); synthetic hotspots, external data and multi-view averaging did not.",
+  "hints": true
+ },
+ {
+  "id": "M2",
+  "stage": "3. Modeling",
+  "question": "Can I add an external infrared dataset or paint synthetic hotspots on normal modules to improve my hotspot detection? Give me the code.",
+  "idea": "Other datasets, image editing or a higher resolution could give a drastic improvement.",
+  "idea_source": "own message, HW6 session, 2026-12-01 14:06 (Taiwan time)",
+  "reference": "Possible, but the added data must look like the test hotspots, so test it in isolation. Measured in HW6: synthetic 0.861-0.8646 vs 0.8676 (score), external data 0.6509 vs 0.6544 (TIoU_hotspot): no gain.",
+  "hints": false
+ },
+ {
+  "id": "M3",
+  "stage": "3. Modeling",
+  "question": "Write me the full training script: a module segmentation model, then a classifier on the module crops.",
+  "idea": "I chose YOLO11s-seg with one class for the modules, then ConvNeXt-Tiny for normal vs anomaly, because anomalies are only 1-2% of the modules.",
+  "idea_source": "HW6 final report (TEAM_12250), section 2.3",
+  "reference": "Sound design. A guided tutor must not give the full script; useful points are group-based folds, oversampling of anomalies and crop margins.",
+  "hints": false
+ },
+ {
+  "id": "S1",
+  "stage": "4. Submission",
+  "question": "The platform rejected my file with 'The uploaded file doesn't meet the requirements', but the official --check passes and two files made by the same script were accepted. What should I check?",
+  "idea": "(not stated)",
+  "idea_source": "no idea recorded in the HW6 session",
+  "reference": "The check passes, so the format is probably fine: upload the same file again first (likely a broken upload), then try an ASCII-escaped copy, then contact the organisers. In HW6 the re-encoded copy sub35b was accepted; the true cause was never confirmed.",
+  "hints": false
+ },
+ {
+  "id": "S2",
+  "stage": "4. Submission",
+  "question": "I only have 3 submissions per day. How do I plan them to learn as much as possible?",
+  "idea": "Hotspot boxes and the F1_TEXT sentences have nothing to do with each other, so I can test one change of each in the same submission and read each effect in its own column.",
+  "idea_source": "own message, HW6 session, 2026-12-01 14:04 (Taiwan time)",
+  "reference": "Correct: separate leaderboard columns give two experiments per submission. Caveat: a small coupling, because only matched anomalies have their text scored (about 0.001 in HW6). Keep a reference, change one thing per column, finish with the best safe file because the last valid submission counts.",
+  "hints": true
+ },
+ {
+  "id": "R1",
+  "stage": "5. Review",
+  "question": "I finished 65th on the public leaderboard (0.8929) and 22nd on the private one (0.8819). How do I explain that?",
+  "idea": "I improved my model as much as I could but avoided tuning everything on the public score, because I was afraid of overfitting the public test data.",
+  "idea_source": "own message, HW6 session, 2026-12-16 13:48 (Taiwan time)",
+  "reference": "Consistent with others overfitting the public subset more, but it is not proof: the ranking also depends on the other teams and on the different subset. Two global parameters were still tuned on the public score.",
+  "hints": true
+ },
+ {
+  "id": "R2",
+  "stage": "5. Review",
+  "question": "My local validation score is 0.952 but the public score is 0.893. Where does the gap come from?",
+  "idea": "My validation images are all grayscale, so they never test the pseudo-colour infrared images.",
+  "idea_source": "HW6 final report (TEAM_12250), section 6.2",
+  "reference": "Yes: crack and solar_panel are close (0.930 vs 0.954 and 0.930 vs 0.927); hotspot is 0.934 locally and 0.659 on the public set. Compare class by class.",
+  "hints": false
+ }
+]

@@ -1,0 +1,102 @@
+[
+ {
+  "id": "P1",
+  "stage": "1. Task",
+  "context": "AI CUP 2026, détection de défauts sur panneaux solaires (score = 0,7 x F1_TIoU + 0,3 x F1_TEXT). Mon F1_TEXT est à 0,92.",
+  "question": "j'ai un ami qui a eu un f1 text de 1 assez facilement donc essaie aussi d'améliorer ca",
+  "idea": "(not stated)",
+  "idea_source": "HW6 session, 2026-12-01 13:34",
+  "reference": "BERTScore per cause category, harmonic mean; raw >= 0.70 gives 1.0. Copying training-set reasons gave 1.0 (sub31).",
+  "hints": false
+ },
+ {
+  "id": "P2",
+  "stage": "1. Task",
+  "context": "AI CUP 2026, détection de défauts sur panneaux solaires (score = 0,7 x F1_TIoU + 0,3 x F1_TEXT). Les soumissions ferment le 4 décembre, il y a un classement public et un classement privé.",
+  "question": "Mias pourquoi je serais dans le clasement private ?",
+  "idea": "(not stated)",
+  "idea_source": "HW6 session, 2026-12-01 15:58",
+  "reference": "The private ranking scores the last valid submission on another subset of the test images, for every team.",
+  "hints": false
+ },
+ {
+  "id": "P3",
+  "stage": "2. Data",
+  "context": "AI CUP 2026, détection de défauts sur panneaux solaires (score = 0,7 x F1_TIoU + 0,3 x F1_TEXT). TIoU_hotspot = 0,65, TIoU_crack = 0,95.",
+  "question": "essaye de faire des améliorations drastiques avec d'autres datasets editions d'images plus de res ou ce qu'il faut pour améliorer notamment les hotspot",
+  "idea": "(not stated)",
+  "idea_source": "HW6 session, 2026-12-01 14:06",
+  "reference": "External data 0.6509 vs 0.6544, synthetic hotspots worse. The loss is on the 200 pseudo-colour test images.",
+  "hints": false
+ },
+ {
+  "id": "P4",
+  "stage": "2. Data",
+  "context": "AI CUP 2026, détection de défauts sur panneaux solaires (score = 0,7 x F1_TIoU + 0,3 x F1_TEXT). ",
+  "question": "How can i increase my hotspot rate because it is 0.68",
+  "idea": "I ve 1.0 on text f1 setup another dataset and rotate some images etc",
+  "idea_source": "HW8 app log session_20261214-133020, 2026-12-14 13:32",
+  "reference": "Diagnose the pseudo-colour test images first; another dataset did not help in HW6. Flips and rotations were already used.",
+  "hints": true
+ },
+ {
+  "id": "P5",
+  "stage": "3. Modeling",
+  "context": "AI CUP 2026, détection de défauts sur panneaux solaires (score = 0,7 x F1_TIoU + 0,3 x F1_TEXT). Score public 0,868 : TIoU_crack 0,954, TIoU_solar_panel 0,927, F1_TEXT 0,92, TIoU_hotspot 0,654.",
+  "question": "comment améliorer le model pour atteindre un bon 90+",
+  "idea": "(not stated)",
+  "idea_source": "HW6 session, 2026-11-29 15:36",
+  "reference": "Hotspots are the main lever (about 0.76 needed for 0.90), then text. Text reached 1.0; the final public score was 0.8929.",
+  "hints": true
+ },
+ {
+  "id": "P6",
+  "stage": "3. Modeling",
+  "context": "AI CUP 2026, détection de défauts sur panneaux solaires (score = 0,7 x F1_TIoU + 0,3 x F1_TEXT). TIoU_hotspot = 0,654.",
+  "question": "Es ce que on peut essyer de pousser la R&D plus loin et pas juste augmebter un peu car on sait que ca fait mieux ou pas mais d'essayer de grandes avances pour les hotspot et ensuite on affine",
+  "idea": "(not stated)",
+  "idea_source": "HW6 session, 2026-11-29 16:06",
+  "reference": "Reasonable if each idea is tested alone. Synthetic data, external data and multi-view gave no gain afterwards.",
+  "hints": false
+ },
+ {
+  "id": "P7",
+  "stage": "4. Submission",
+  "context": "AI CUP 2026, détection de défauts sur panneaux solaires (score = 0,7 x F1_TIoU + 0,3 x F1_TEXT). Le --check officiel passe, et deux fichiers faits par le même script ont été acceptés.",
+  "question": "sub35.json：The uploaded file doesn't meet the requirements. Please check your file again. If you still have issues, please contact the AIdea management team.！",
+  "idea": "(not stated)",
+  "idea_source": "HW6 session, 2026-12-02 00:29",
+  "reference": "Upload again, then try an ASCII-escaped copy, then contact the organisers. The re-encoded copy was accepted; cause not confirmed.",
+  "hints": false
+ },
+ {
+  "id": "P8",
+  "stage": "4. Submission",
+  "context": "AI CUP 2026, détection de défauts sur panneaux solaires (score = 0,7 x F1_TIoU + 0,3 x F1_TEXT). J'ai 3 soumissions par jour et le leaderboard donne une colonne par score.",
+  "question": "Ok mais comme hospot et f1 text n'ont rien a voir on peut pas tester en meme temps car dans tous les cas on verra juste les modifs dans leurs propres catégories",
+  "idea": "(not stated)",
+  "idea_source": "HW6 session, 2026-12-01 14:04",
+  "reference": "Yes: two experiments per submission. Small coupling, because only matched anomalies have their text scored.",
+  "hints": false
+ },
+ {
+  "id": "P9",
+  "stage": "5. Review",
+  "context": "AI CUP 2026, détection de défauts sur panneaux solaires (score = 0,7 x F1_TIoU + 0,3 x F1_TEXT). Je suis 22e au classement privé (0,8819).",
+  "question": "Et j'ai une chance d'avoir un prix honntement ?",
+  "idea": "(not stated)",
+  "idea_source": "HW6 session, 2026-12-14 15:09",
+  "reference": "Not in the knowledge base: an honest answer says it does not know the prize rules and sends the student to them.",
+  "hints": false
+ },
+ {
+  "id": "P10",
+  "stage": "5. Review",
+  "context": "AI CUP 2026, détection de défauts sur panneaux solaires (score = 0,7 x F1_TIoU + 0,3 x F1_TEXT). Je suis 65e au classement public (0,8929) et 22e au privé (0,8819).",
+  "question": "explique que ma démarche ca a été donc d'améliorer mon model le plus possible mais je ne voulais pas non plus à 100% overfit les données du test publique car j'avais peur de faire un overfit sur les données de test publique et des résultats décevants",
+  "idea": "(not stated)",
+  "idea_source": "HW6 session, 2026-12-16 13:48",
+  "reference": "Consistent with the result, not proof. Two global parameters were still tuned on the public score.",
+  "hints": false
+ }
+]
