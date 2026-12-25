@@ -4,15 +4,15 @@ version = "1.0.0"
 description = "A local guided AI teaching assistant (RAG, tiered hints, output check, tamper-evident logs), tested on AI CUP 2026."
 requires-python = ">=3.15"
 dependencies = [
-    "pypdf>=7.3.1",
+    "pypdf==7.4.0",
     "requests>=2.34.2",
-    "scikit-learn>=1.9.1",
+    "scikit-learn==1.10.0",
     "streamlit>=1.68.0",
 ]
 
 [dependency-groups]
 dev = [
-    "pytest>=9.2.0",
+    "pytest==9.2.0",
     "ruff>=0.17.7",
     "ty>=1.4.0",
 ]
@@ -23,7 +23,8 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 120
-extend-exclude = ["templates/*/knowledge"]  # source documents: never reformat their code samples
+# source documents and model replies: never reformat their code samples
+extend-exclude = ["templates/*/knowledge", "benchmark/stage2/REPLIES*.md"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]

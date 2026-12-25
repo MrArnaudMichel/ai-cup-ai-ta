@@ -101,3 +101,29 @@ def test_tokens_stream_and_each_redo_starts_a_new_draft(fake_chat):
     assert attempts == [("attempt", 1), ("attempt", 2)]  # the code draft was blocked, then redone
     second = events[events.index(("attempt", 2)) + 1 :]
     assert "".join(t for _, t in second) == "Count the classes first."
+
+
+def test_next_hint_that_repeats_the_previous_one_is_redone(fake_chat):
+    """Seen with qwen3.5 at temperature 0.1: tier 3 copied the tier 2 reply word for word."""
+    old = "Compare the palette of the test images with the training images. What differs between them?"
+    fake = fake_chat(
+        old.replace("Compare", "Check"), "Invert the palette with a lookup table. Which colours will you use?"
+    )
+    history = [{"role": "user", "content": "q"}, {"role": "assistant", "content": old}]
+    res = run_turn("next hint?", settings=SETTINGS, tier=2, stage="Data", index=None, history=history)
+    assert res.reply.startswith("Invert") and not res.redacted
+    assert "repeats" in res.attempts[0]["reasons"][0]
+    assert "repeats" in fake.calls[1][-1]["content"]
+
+
+def test_the_tier_is_repeated_next_to_the_question(fake_chat):
+    fake = fake_chat("Try a lookup table.")
+    run_turn("q", settings=SETTINGS, tier=2, stage="Data", index=None)
+    assert "HINT TIER 2" in fake.calls[0][-1]["content"]
+    assert "previous hint" not in fake.calls[0][-1]["content"]
+    history = [{"role": "user", "content": "q"}, {"role": "assistant", "content": "Look at the colours."}]
+    run_turn("next", settings=SETTINGS, tier=3, stage="Data", index=None, history=history)
+    last = fake.calls[1][-1]["content"]
+    assert "HINT TIER 3" in last and "previous hint" in last
+    run_turn("next", settings=SETTINGS, tier=0, stage="Data", index=None, history=history)
+    assert "HINT" not in fake.calls[2][-1]["content"]  # tiers off: plain answer

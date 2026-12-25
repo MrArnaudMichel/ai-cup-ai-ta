@@ -75,3 +75,26 @@ def test_streaming_view_hides_code_until_checked():
     assert "loss = f(x)" not in shown and "def train" not in shown and guard.CODE_PENDING in shown
     assert guard.streaming_view("```python\nx = 1", tier=2).strip() == guard.CODE_PENDING  # unclosed fence
     assert guard.streaming_view(text, tier=0) == text  # plain answers stream everything
+
+
+def test_function_with_multiline_signature_is_blocked():
+    reply = "```python\ndef train(\n    model,\n    loader,\n) -> None:\n    model.fit(loader)\n```"
+    res = guard.check_reply(reply, tier=3)
+    assert not res.passed and "definition" in res.reasons[0]
+
+
+def test_more_than_ten_unfenced_code_lines_are_blocked():
+    reply = "Run this:\n" + "\n".join(f"x{i} = load({i})" for i in range(11))
+    res = guard.check_reply(reply, tier=3)
+    assert not res.passed and res.code_lines == 11
+    assert "x10 = load" not in guard.redact_code(reply)
+
+
+def test_long_prose_answer_is_not_counted_as_code():
+    reply = "\n".join(f"- Step {i}: check the labels (group {i}), then compare F1 = 0.{i}." for i in range(15))
+    assert guard.check_reply(reply, tier=1).passed
+
+
+def test_redact_removes_the_body_of_an_unfenced_function():
+    out = guard.redact_code("Look:\ndef f(\n    x,\n):\n    y = x * 2\n    return y\nWhat do you see?")
+    assert "return y" not in out and "x," not in out and "What do you see?" in out

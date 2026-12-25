@@ -29,6 +29,7 @@ def chat(
     on_token: Callable[[str], None] | None = None,
     num_ctx: int = 8192,
     num_predict: int = 1024,
+    num_gpu: int | None = None,
 ) -> str:
     """Stream a chat completion: each token goes to on_token, and the full reply is returned.
 
@@ -41,6 +42,8 @@ def chat(
         "stream": True,
         "options": {"temperature": temperature, "num_ctx": num_ctx, "num_predict": num_predict},
     }
+    if num_gpu is not None:  # layers on the GPU; by default Ollama decides
+        payload["options"]["num_gpu"] = num_gpu
     if think is not None:
         payload["think"] = think
     parts = []

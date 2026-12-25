@@ -54,7 +54,12 @@ def run_turn(
         {
             "role": "user",
             "content": prompts.build_user_turn(
-                question, idea, format_context(hits), rag_on=index is not None, guided=tier != prompts.TIERS_OFF
+                question,
+                idea,
+                format_context(hits),
+                rag_on=index is not None,
+                guided=tier != prompts.TIERS_OFF,
+                tier_reminder=prompts.tier_reminder(tier, follows_hint=bool(history)),
             ),
         },
     ]
@@ -62,12 +67,14 @@ def run_turn(
     retrieved = [c.id for c, _ in hits]
     allowed = retrieved + [i for i in known_ids if i not in retrieved]
 
+    earlier = [m["content"] for m in history if m["role"] == "assistant"]
+
     result = TurnResult(reply="", tier=tier, hits=hits)
     for attempt in range(1, MAX_REDOS + 2):
         if on_attempt:
             on_attempt(attempt)
         reply = llm.chat(settings.model, messages, settings.temperature, think=settings.think, on_token=on_token)
-        check = guard.check_reply(reply, tier, allowed)
+        check = guard.check_reply(reply, tier, allowed, earlier)
         result.attempts.append(
             {
                 "attempt": attempt,

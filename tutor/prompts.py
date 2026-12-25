@@ -79,6 +79,14 @@ def tier_instruction(tier: int) -> str:
     return TIER_INSTRUCTIONS.get(tier, TIERS_OFF_INSTRUCTION)
 
 
+def tier_reminder(tier: int, follows_hint: bool) -> str:
+    """Stated next to the question too: small models follow the last lines better than a long system prompt."""
+    if tier == TIERS_OFF:
+        return ""
+    new = "Give a new hint that goes further than your previous hint; do not repeat it. " if follows_hint else ""
+    return new + tier_instruction(tier)
+
+
 MORE_HINT_MESSAGE = "I'm still stuck on the same problem. Can you give me the next hint?"
 
 
@@ -130,7 +138,9 @@ def document_policy(context: str, rag_on: bool) -> str:
     return ""
 
 
-def build_user_turn(question: str, idea: str, context: str, *, rag_on: bool = True, guided: bool = True) -> str:
+def build_user_turn(
+    question: str, idea: str, context: str, *, rag_on: bool = True, guided: bool = True, tier_reminder: str = ""
+) -> str:
     """guided: tiered-hint mode, where the student's idea (or its absence) is always stated."""
     if guided:
         idea_line = f"Student's own idea / what they tried: {idea.strip() or '(not stated)'}"
@@ -140,6 +150,7 @@ def build_user_turn(question: str, idea: str, context: str, *, rag_on: bool = Tr
         document_policy(context, rag_on),
         idea_line,
         f"{'Student question' if guided else 'Question'}: {question.strip()}",
+        tier_reminder,
         f"Reply in {reply_language(question)}.",
     ]
     return "\n\n".join(p for p in parts if p)
