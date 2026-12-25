@@ -142,7 +142,12 @@ def remaining(questions: list[dict], log: Logbook) -> list[dict]:
 
 def write_sheet(questions: list[dict], runs: list[str], haiku: str, path: Path) -> Path:
     """Every question with the full replies of the AI TA runs and of Haiku, side by side with the known outcome."""
-    lines = ["# Full replies: AI TA (Qwen) and Claude Haiku", "", "Automated replay, see REPORT.md (Stage 2).", ""]
+    lines = [
+        "# Full replies: AI TA (Qwen) and Claude Haiku",
+        "",
+        "Automated replay, see report/report.pdf (Stage 2).",
+        "",
+    ]
     for q in questions:
         lines += [f"## {q['id']} · {q['stage']}", "", f"**Question:** {asked(q)}", ""]
         lines += [f"**Student idea** ({q['idea_source']}): {q['idea']}", ""]

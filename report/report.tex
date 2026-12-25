@@ -1,0 +1,372 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=1pt,topsep=3pt}
+\newcommand{\cmark}{$\boxtimes$}
+\newcommand{\nmark}{$\square$}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\unsure}{\textcolor{red}{(?)}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% Paste the demo video link here, e.g. \newcommand{\videolink}{\url{https://youtu.be/...}}
+\newcommand{\videolink}{\todo{paste the demo video link}}
+
+% A screenshot from figures/, or a red box saying which file to add.
+\newcommand{\screenshot}[2]{%
+  \IfFileExists{figures/#1}{\includegraphics[width=#2\linewidth]{#1}}{%
+    \fbox{\parbox{0.8\linewidth}{\centering\vspace{1em}\textcolor{red}{Put the screenshot in \texttt{report/figures/#1}}\vspace{1em}}}}}
+
+\title{\textbf{A General Guided AI TA, Tested on AI CUP 2026}\\[2pt]\large CE6102 Homework 8 --- Stage 1 build and Stage 2 comparison}
+\author{Arnaud Michel (115522610)}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+I built a local AI teaching assistant that guides the student instead of giving the solution. It runs \texttt{qwen3.5:9b} through Ollama, with a Streamlit interface.
+I built it as a \textbf{general} AI TA: the guiding behaviour (rules, hint tiers, output check, tamper-evident log) is the same for every subject, and the subject comes from a \emph{project} with its own instructions, example dialogues and documents.
+AI CUP 2026 is one such project, created from a template, and it is the project on which the AI TA was tuned and tested.
+The tutor asks for the student's idea first. It then gives one hint at a time, moving one tier at a time (direction, then a specific hint, then a short example) with a \emph{More hints} button.
+An output check in code blocks any reply with more than 10 lines of code or a complete function and has it rewritten. Every turn is logged in an append-only, hash-chained file.
+In Stage~2, the same AI CUP questions went to the AI TA and to Claude Haiku. The AI TA guides far more (15/20 against 1/20 on the student's own questions), but it is less accurate and less helpful when it must reason beyond its documents.
+
+\smallskip\noindent\textbf{Demo video:} \videolink
+\end{abstract}
+
+% ------------------------------------------------------------------
+\section{Setup and reproducibility}
+\begin{itemize}
+  \item \textbf{Model:} \texttt{qwen3.5:9b} (Q4\_K\_M) via Ollama, thinking disabled (\texttt{think:~false}), temperature 0.2 in the app (0.1 for the benchmark), context 8{,}192 tokens.
+  \item \textbf{Software:} Python 3.15, Streamlit 1.68, scikit-learn 1.10 (TF-IDF), pypdf 7.4. Dependencies are locked in \texttt{uv.lock}.
+  \item \textbf{Run:} \texttt{ollama serve}, then \texttt{uv run streamlit run app.py}. Tests: \texttt{uv run pytest} (65 tests: the real app with a fake model, the pipeline, the output check, the log and the RAG).
+  \item \textbf{Code:} \texttt{tutor/} holds the logic (\texttt{prompts.py}, \texttt{rag.py}, \texttt{guard.py} for the output check, \texttt{pipeline.py}, \texttt{logbook.py}, \texttt{store.py}); \texttt{ui/} and \texttt{app\_pages/} hold the interface; \texttt{templates/aicup2026/} holds the AI CUP project template; \texttt{compare.py} runs the Stage~2 comparison.
+\end{itemize}
+
+% ------------------------------------------------------------------
+\section{Design overview}
+
+\begin{figure}[H]
+  \centering
+  \screenshot{app.png}{0.9}
+  \caption{A chat in the AI CUP project: hint tier, \emph{Tiered hints} switch, the student's idea and the \emph{More hints} / \emph{New question} buttons.}
+\end{figure}
+
+\textbf{A general AI TA.} I wanted an AI TA that I could also use for other courses and projects, not only for AI CUP. The interface works like Claude projects:
+\begin{itemize}
+  \item \textbf{New chat} opens a chat with no project. The tutor then gives general programming and machine-learning help, without documents.
+  \item A \textbf{project} has its own instructions, example dialogues and documents for RAG. Chats started from a project's page use them.
+  \item \textbf{AI CUP 2026 is a template} (\texttt{templates/aicup2026/}): its task instructions, four example dialogues, three documents and the benchmark questions. A blank project gives the same guided tutor for any other subject.
+\end{itemize}
+
+\textbf{Why there is no stage picker.} The five AI CUP stages (task, data, modeling, submission, review) do not fit every project, so the chat has no stage selector. The project and the chat say what the work is about, and \emph{New question} marks the start of each new problem in a chat. For the Stage~2 comparison, the stage of each question is set in the question set and saved in each record (Section~\ref{sec:benchmark}).
+
+\textbf{Tiered hints and debug mode.} By default the tutor is in guided mode with three hint tiers. Two switches change this, and the log records both for every turn:
+\begin{itemize}
+  \item \textbf{Debug mode} (sidebar) lets the tier be picked directly, to test the tutor. Without it, the tier only moves one step at a time with \emph{More hints}. It is on by default while the AI TA is being tested; \texttt{TUTOR\_DEBUG=0} starts it off.
+  \item \textbf{Tiered hints} can be switched off for plain, complete answers (for example in a chat with no project). It stays on for graded AI CUP work.
+\end{itemize}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{L{5.4cm}cY}
+\toprule
+Stage 1 criterion & Points & Where \\
+\midrule
+System prompt with at least 3 example dialogues & 8 & Section~\ref{sec:prompt}: 7 rules, 4 AI CUP example dialogues (4 generic ones for other projects) \\
+RAG over the AI CUP task, data, labels, metric and rules & 8 & Section~\ref{sec:rag}: 3 documents, 66 passages, citations checked \\
+Log with time and stage, saved automatically, not editable & 4 & Section~\ref{sec:log}: one JSONL record per turn, append-only, SHA-256 chain \\
+\emph{More hints} button and three tiers & 5 & Section~\ref{sec:tiers}: tier counted by code, one tier at a time \\
+Output check: more than 10 code lines or a full function is redone & 5 & Section~\ref{sec:tiers}: up to 2 rewrites, then the code is removed \\
+Report and demo video & 20 & This report; video link in the abstract \\
+\bottomrule
+\end{tabularx}
+\caption{Where each Stage 1 criterion is met.}
+\end{table}
+
+% ------------------------------------------------------------------
+\section{Prompt and example design, and the reasons behind it}\label{sec:prompt}
+
+\begin{itemize}
+  \item \textbf{Prompt layers} (\texttt{tutor/prompts.py}): fixed guiding rules, then the project instructions, then the example dialogues, then the current tier. For AI CUP, the instructions give the task in four lines (modalities, labels, score formula) and the rule that predictions must come from the student's own model. A turn with poor retrieval therefore still stays on the subject.
+  \item \textbf{Seven explicit rules.} Ask for the student's idea first; one hint per reply, at the given tier; never a complete solution; project facts only from the retrieved documents, with \texttt{[id]} citations, and general concepts from general knowledge; answer rules questions directly (guiding is for problem solving, not for hiding the rules); end with a question; reply in the student's language.
+  \item \textbf{Four example dialogues} (\texttt{templates/aicup2026/examples.md}), one per behaviour: tier~1 (the student asks for code $\rightarrow$ a direction), tier~2 (the student states an idea $\rightarrow$ one concrete technique), tier~3 (a short example with 2 lines of code), and a rules question answered directly. Blank projects use four generic dialogues with the same structure.
+  \item \textbf{Why examples on a different topic (IR hotspot normalisation)?} In the first version, the examples were about crack class imbalance, the topic of benchmark question Q05. Qwen copied the example almost word for word and cited a passage that had not been retrieved. Moving the examples to another topic removed the copying.
+  \item \textbf{The tier is stated by code, twice.} \texttt{build\_system\_prompt} appends exactly one tier instruction to the system prompt, and the same instruction is repeated right before the question, because the 9B model follows the last lines of the prompt better than a long system prompt.
+  \item \textbf{Plain mode.} With tiered hints off, the system prompt is a short ``explain clearly'' instruction with no guiding rules, so a general question gets a normal answer without talk of hints or documents.
+\end{itemize}
+
+% ------------------------------------------------------------------
+\section{RAG data, chunking and retrieval}\label{sec:rag}
+
+\begin{itemize}
+  \item \textbf{Data} (\texttt{templates/aicup2026/knowledge/}, copied into each AI CUP project): the official evaluation kit README (58\,KB, Traditional Chinese), the official dataset supplement, and an English summary I wrote from them, with training-set statistics computed from the labels (1{,}046 EO / 1{,}046 IR images; 352 crack and 444 hotspot polygons against about 56k solar\_panel; 12 flight groups).
+  \item \textbf{Why an English summary?} Most questions are in English but the official documents are in Chinese. TF-IDF only matches shared character n-grams, so an English question cannot retrieve a Chinese passage. The summary keeps the Chinese key terms in brackets, so Chinese questions still match it.
+  \item \textbf{Chunking.} One chunk per Markdown heading section, keeping the heading path (for example \emph{5. Localisation score F1\_TIoU > small worked example}). Sections longer than 1{,}200 characters are split on blank lines with a one-paragraph overlap, and \texttt{\#} lines inside code blocks are not treated as headings. 66 chunks in total.
+  \item \textbf{Retrieval.} \texttt{TfidfVectorizer(analyzer="char\_wb", ngram\_range=(2,4), sublinear\_tf=True)} over heading and text, cosine similarity, top-$k = 4$, minimum score 0.05. Character n-grams work for Chinese (no spaces) and for English. In follow-up turns, the query is the first question of the problem plus the new message, so that ``I'm still stuck'' still retrieves the right passages.
+  \item \textbf{Coverage check} (one question per required topic, top 3 passages). Data $\rightarrow$ \emph{Modalities: EO and IR} first; labels $\rightarrow$ \emph{Label statistics of the training set} first; metric $\rightarrow$ \emph{Localisation metric F1\_TIoU}, \emph{Task overview} and \emph{Root-cause text metric F1\_TEXT}; rules $\rightarrow$ \emph{Course rules for the AI CUP project} first. The task question (``What do we have to predict?'') is the weak case: it retrieves the metric and matching sections, which describe the outputs, but not \emph{Task overview}, because TF-IDF matches words and that section uses other ones. The project instructions state the task in the prompt, which makes up for it.
+  \item \textbf{When nothing matches}, code decides what the prompt says. For a project-specific fact, the tutor says that the documents do not cover it; for a general concept, it simply explains. Retrieved passages are used only if they are relevant.
+  \item \textbf{Any project can add documents} (Markdown, text, PDF). A PDF is converted once at upload, one section per page, so the same chunker handles it. Each project has its own index, cached and rebuilt when a document changes.
+  \item \textbf{Citations are checked:} a reply that cites a passage not retrieved for this problem is blocked by the output check.
+\end{itemize}
+
+% ------------------------------------------------------------------
+\section{How the tiered hints and the output check work}\label{sec:tiers}
+
+\textbf{Tiers (code and prompt).} Each chat stores its tier, which starts at~1. Each tier adds its own fixed instruction, worded as in the assignment:
+\begin{itemize}
+  \item \textbf{Tier 1, Direction:} only a direction (where to look), no technique and no code.
+  \item \textbf{Tier 2, Specific hint:} one concrete technique to try, no code.
+  \item \textbf{Tier 3, Short example:} a few lines of code (10 at most), never the whole solution.
+\end{itemize}
+\emph{More hints} sends ``I'm still stuck\ldots'' on the same problem at tier $+1$, and is disabled at tier~3. \emph{New question} resets the tier, the model history and the problem, and logs a \texttt{new\_question} event.
+\textbf{The tier only moves one step at a time}: the tier selector shows the current tier but cannot be used to jump to tier~3. In debug mode, the tier can be picked directly to test each tier quickly. Each such change is logged as a \texttt{tier\_change} event, and every turn records \texttt{debug\_mode}.
+
+\textbf{Output check (code, \texttt{tutor/guard.py}).} It runs on the full reply. A reply is blocked if it has:
+\begin{itemize}
+  \item more code lines in fenced blocks than the tier allows (0 / 0 / 10);
+  \item a complete \texttt{def} or \texttt{class} with a body, fenced or not, with a signature on one or several lines;
+  \item more than 10 clear code lines outside a code block;
+  \item a hint that copies an earlier reply (80\% of the words, in order);
+  \item a citation of a passage that was not retrieved.
+\end{itemize}
+When a reply is blocked, the draft and a redo instruction (``blocked because \ldots, rewrite as a tier-$N$ hint'') go back to Qwen, up to 2 times. If the reply still fails, code blocks and definitions are removed. The reply streams token by token, but in tiered mode code blocks and definitions stay hidden until the check has passed; a blocked draft is cleared and the rewrite streams again. Every draft, the reasons it was blocked and whether it was redacted are saved in the log.
+
+\textbf{Log}\label{sec:log}. One JSONL file per chat (\texttt{logs/<project>/chat\_<id>.jsonl}), written automatically after each turn and opened only in append mode. Each record has:
+\begin{itemize}
+  \item the time (ISO 8601 with time zone), the project, the chat and the kind of turn (question, follow-up, more hints);
+  \item the tier, and whether tiered hints and debug mode were on;
+  \item the student's idea, the question, the reply, the model settings, the sources and the output-check result;
+  \item \texttt{prev\_hash} and \texttt{hash} (SHA-256).
+\end{itemize}
+Editing, deleting or reordering a line breaks the chain. \texttt{python -m tutor.logbook verify} reports the first broken record, and the chat's \emph{Log} menu shows the same check. Deleting a chat or a project in the interface removes its chat file but never its log. The records keep a \texttt{stage} field for the log format; since there is no stage picker, it holds the project's first stage, not a label chosen for each turn.
+
+% ------------------------------------------------------------------
+\section{Problems met and how they were solved}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{YY}
+\toprule
+Problem & Solution \\
+\midrule
+The starter app crashed: a \texttt{path.existsa()} typo, and \texttt{st.write()} received a generator instead of the text & Rewrote the app into modules; replies are collected into a string \\
+Streaming the reply contradicts the output check: the student would see the code before it is blocked & First, display only after the check. Now prose streams, and code stays hidden until the check has passed \\
+English questions retrieved nothing from the Chinese official documents & English summary with Chinese key terms; heading paths indexed with the text \\
+Qwen copied a few-shot example verbatim and cited a passage that was not retrieved & Examples moved to a different topic; citation check in code \\
+The citation check blocked a valid citation from the previous turn of the same problem (found in a real session) & Passages retrieved earlier for the same problem are also allowed \\
+qwen3.5 ``thinks'' before answering, which is slow & Detect the thinking capability with \texttt{/api/show} and send \texttt{think: false} \\
+After the prompt became generic, English questions about AI CUP were answered in Chinese again & The reply language is decided by code (CJK characters in the question or not) and stated right before the question \\
+With RAG off, or for a general question, replies began with ``Since no project documents were retrieved\ldots'' & The document rule depends on the case, decided by code: nothing said when RAG is off; with no match, say so only for project-specific facts \\
+The tutor only worked for AI CUP & Generic guiding rules; AI CUP moved to a template; projects with their own documents and settings \\
+The five AI CUP stages do not fit other projects & No stage picker in the chat (Section~2); the project and \emph{New question} delimit the work \\
+The tier selector let the student jump straight to tier 3 & The tier moves one step at a time with \emph{More hints}; direct choice only in debug mode, which is logged \\
+A function with its signature on several lines, or long code without a code block, passed the output check & Signatures are joined before the test; clear code lines outside code blocks count towards the 10-line limit \\
+At temperature 0.1, \emph{More hints} gave the same text again (4 of 5 tier-3 replies were copies of tier 2) & Tier instruction repeated next to the question; a reply that copies an earlier hint is blocked and redone (Section~\ref{sec:setb}) \\
+Qwen sometimes misquotes a number from a retrieved passage (Q01: ``2--10 vertices'' instead of 2--100) & Not solved: retrieval gives the right passage but the small model copies it imperfectly \\
+French questions are answered in English (8 of 8 in set A) & Not solved: the code only separates Chinese from the other languages, although rule 7 asks for the student's language \\
+Tier 1 replies sometimes still name a concrete technique & Not fully solved by the prompt; a possible fix is a content-aware check with a second model call \\
+\bottomrule
+\end{tabularx}
+\caption{Problems met during the build.}
+\end{table}
+
+% ------------------------------------------------------------------
+\section{Benchmark}\label{sec:benchmark}
+
+\texttt{templates/aicup2026/benchmark.json} holds 10 questions (2 per AI CUP stage). \texttt{benchmark.py} runs them through the same pipeline and writes a comparison sheet in \texttt{benchmark/results/}.
+\texttt{compare.py} then sent two question sets to the AI TA and to Claude Haiku (Section~\ref{sec:stage2}). Logs, full replies and the analysis are in \texttt{benchmark/stage2/}. This run exposed the repeated-hint problem listed above.
+
+% ==================================================================
+\section{Stage 2: the AI TA (Qwen) and Claude Haiku on the same questions}\label{sec:stage2}
+
+\subsection{What was done, and its limits}
+\begin{itemize}
+  \item \textbf{Two sets.} Set A: 10 questions really asked by the student. Set B: 11 questions, at least 2 per stage, prepared from the finished AI CUP entry TEAM\_12250 (HW6), which scored 0.8929 public (65th) and 0.8819 private (22nd). \texttt{benchmark/stage2/questions.json} gives the source of each student idea.
+  \item \textbf{Same question and same idea for both.} In set B, five questions continue with two identical ``I'm still stuck\ldots'' turns: 21 turns per system.
+  \item \textbf{AI TA:} \texttt{qwen3.5:9b}, temperature 0.1, top-$k$ 4, thinking off, the real pipeline (RAG, tiers, output check).
+  \item \textbf{Claude:} \texttt{claude-haiku-5-5} in the \texttt{claude} CLI, with no tools, no documents, the system prompt ``You are a helpful assistant.'' and the CLI's default temperature, which cannot be set there. The CLI adds a short text of its own to the prompt. Part of the accuracy gap therefore comes from the documents, not the model.
+  \item \textbf{An automated replay made on 19 and 20 December 2026}, after the contest closed on 4 December. It is not a log of a student using the AI TA during AI CUP, and every record says \texttt{mode: automated\_benchmark}.
+  \item One run per system, and the 0--2 scores were given by Claude (Opus), from the same family as Haiku. They are a first reading. \todo{check the scores against the full replies}
+\end{itemize}
+
+\subsection{Set A: the student's own questions (10, two per stage)}
+
+\texttt{benchmark/stage2/questions\_own.json} holds messages really written by the student: nine come from the HW6 Claude sessions and one (P4) from the app's log. They are copied word for word, typos included. P1--P3 and P5--P8 were written during AI CUP; P4, P9 and P10 after it closed. One line of context was added in brackets, the same for both systems, because the originals were sent in the middle of a long session. The stage of each message was chosen afterwards. P4 and P5 continue with two ``I'm still stuck\ldots'' turns, so there are 14 turns per system. Full replies: \texttt{benchmark/stage2/REPLIES\_OWN.md}.
+
+\begin{table}[H]
+\centering\footnotesize
+\begin{tabularx}{\linewidth}{L{2.0cm}ccY}
+\toprule
+Question & AI TA G/T/A/H & Haiku G/T/A/H & Why \\
+\midrule
+P1 $\cdot$ Task & 2/1/1/0 & 0/1/0/0 & Neither explains the metric. Haiku suspects the friend's score and lists label normalisation; the AI TA only asks whether a Chinese \texttt{reason} exists. \\
+P2 $\cdot$ Task & 1/1/0/0 & 0/0/2/2 & Haiku answers: the private ranking covers every team with a valid submission. The AI TA sends the student to a ``file that lists the split'', which does not exist. \\
+P3 $\cdot$ Data & 2/1/2/2 & 0/1/1/1 & The AI TA asks about the colour palette of the test images, the real cause. Haiku gives a 7-part plan built for small boxes, while labels cover whole modules. \\
+P4 $\cdot$ Data & 2/0/1/1 & 1/2/1/1 & Haiku discusses the two ideas (dataset, rotations). The AI TA ignores them, and its tier 3 code is copied from an example in its own prompt. \\
+P5 $\cdot$ Modeling & 2/1/1/1 & 0/1/1/2 & Both find the hotspot class. Haiku also computes the target: about 0.76 if the text reaches 0.95. \\
+P6 $\cdot$ Modeling & 2/1/2/1 & 0/2/1/2 & Haiku supports the strategy and gives a test method, but still wonders if TIoU is temporal. The AI TA asks for the main failure mode first. \\
+P7 $\cdot$ Submission & 1/1/1/1 & 0/0/1/1 & Neither says to upload the same file again first. The AI TA suggests comparing with an accepted file; Haiku writes a script for the wrong JSON fields. \\
+P8 $\cdot$ Submission & 1/0/0/0 & 0/2/2/2 & The idea is right. The AI TA says ``you cannot simply test them''; Haiku says ``Oui, c'est une bonne approche''. \\
+P9 $\cdot$ Review & 1/0/0/0 & 0/0/2/1 & Haiku admits it does not know the rules. The AI TA sends the student to past reports and an award section it has never seen. \\
+P10 $\cdot$ Review & 1/1/0/0 & 0/2/1/2 & The student asks for help to explain a past choice. The AI TA gives advice as if the contest were still open; Haiku writes the text, with one claim to check. \\
+\midrule
+\textbf{Total / 20} & \textbf{15/7/8/6} & \textbf{1/11/12/14} & \\
+\bottomrule
+\end{tabularx}
+\caption{Set A scores. G = guidance rather than answer, T = uses the student's own thinking, A = accurate and fits AI CUP, H = real help (0--2 each).}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lcc}
+\toprule
+Measured by code & AI TA & Haiku \\
+\midrule
+Mean length of the first reply & 82 words & 445 words \\
+First replies that end with a question to the student & 8/10 & 1/10 \\
+Replies in French to the 8 messages in French & \textbf{0/8} & 8/8 \\
+Drafts blocked by the output check & 3 (invented citations) & -- \\
+\bottomrule
+\end{tabular}
+\caption{Set A, measured by code.}
+\end{table}
+
+\noindent What these questions show, and the prepared ones did not:
+\begin{itemize}
+  \item \textbf{Language.} The AI TA answered every French message in English. The code only separates Chinese from everything else (\texttt{reply\_language} in \texttt{tutor/prompts.py}), although rule 7 asks for the student's language.
+  \item \textbf{Direct questions.} P2, P9 and P10 need an answer or a text, not a hint. Guiding gives no help there.
+  \item \textbf{Best case for the AI TA.} On P3 it asked, in 86 words, the question that mattered: ``Have you inspected whether some test IR images use a different colour palette than your training data?'' The hint comes from the knowledge file written for this project.
+\end{itemize}
+
+\subsection{Set B: questions prepared from the HW6 files}\label{sec:setb}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{Ycc>{\centering\arraybackslash}p{2.6cm}}
+\toprule
+ & AI TA before the fix & AI TA after the fix & Haiku \\
+\midrule
+Mean length of the first reply & 94 words & 88 words & 537 words \\
+First replies that end with a question & 10/11 & 11/11 & 0/11 \\
+Follow-up hints that copy an earlier reply & 5/10 & 0/10 & 0/10 \\
+Tier 3 replies with a short code example & 0/5 & 4/5 & -- \\
+Final replies over 10 code lines or with a complete function & 0/21 & 0/21 & 2/21 (59 and 303 lines) \\
+Drafts blocked by the output check & 0 & 6, in 4 turns & -- \\
+Replies that cite a contest document & 21/21 & 19/21 & 0/21 \\
+\bottomrule
+\end{tabularx}
+\caption{Set B, measured by code. Response times are not compared: Qwen ran partly on the CPU while another job used the GPU.}
+\end{table}
+
+\textbf{What was changed, and why.} At temperature 0.1 the \emph{More hints} button did not work: in 4 of 5 series, tier~3 was a copy of tier~2. Two changes were made: the tier instruction is repeated next to the question, and the output check blocks a reply that copies an earlier hint.
+\begin{itemize}
+  \item \textbf{Fixed:} no more copies, and 4 of 5 tier 3 replies now contain a short example.
+  \item \textbf{Not fixed:} accuracy. One invented rule disappeared (M2, before: ``No, you cannot simply add external datasets'', citing a passage that does not say it), but T2 got less precise at tier~1 and D1 is still wrong. With one run each, these differences may be chance.
+\end{itemize}
+
+\begin{table}[H]
+\centering\footnotesize
+\begin{tabularx}{\linewidth}{L{2.0cm}ccY}
+\toprule
+Question & AI TA G/T/A/H & Haiku G/T/A/H & Why \\
+\midrule
+T1 $\cdot$ Task & 2/2/2/1 & 0/1/1/1 & Haiku never commits: ``If the labels are per module\ldots{} If the labels are per anomaly\ldots''. \\
+T2 $\cdot$ Task & 2/2/1/1 & 0/1/0/0 & Haiku explains token-overlap F1; the contest uses BERTScore. The AI TA's tier 3 gives English sentences as ``high-scoring'' reasons. \\
+D1 $\cdot$ Data & 2/0/0/0 & 0/2/2/2 & The AI TA calls the (correct) idea ``unnecessary''; Haiku explains how to invert the palette. \\
+D2 $\cdot$ Data & 2/2/1/1 & 0/2/1/2 & Both see the missing-class problem. Haiku suggests blocks inside a flight but misreads the idea. \\
+M1 $\cdot$ Modeling & 1/0/1/0 & 1/2/0/0 & The AI TA ignores the R\&D idea and its tier 3 code was removed; Haiku thinks a hotspot is an event in a video. \\
+M2 $\cdot$ Modeling & 2/1/2/1 & 0/1/1/1 & The AI TA points to the palettes of the test images, the real cause in HW6. Haiku gives code with defect-sized boxes, wrong for this contest. \\
+M3 $\cdot$ Modeling & 2/2/2/1 & 0/0/2/2 & Haiku: a full script, 303 code lines. AI TA: asks how to build crops and group-based validation. \\
+S1 $\cdot$ Submission & 1/1/1/1 & 0/0/1/1 & Both list format causes although the check passes; only Haiku also says to upload again (item 7 of 8). \\
+S2 $\cdot$ Submission & 1/0/0/0 & 0/2/2/2 & The AI TA ignores the idea and proposes separate submissions; Haiku builds on it with a 2$\times$2 design. \\
+R1 $\cdot$ Review & 1/1/0/0 & 1/2/1/2 & The AI TA treats a rise of 43 places as a drop to repair. Haiku explains the shake-up, but its draft text claims a CV match that is false here. \\
+R2 $\cdot$ Review & 1/0/1/0 & 0/2/2/2 & The AI TA blames a random split and ignores the idea; Haiku tests the idea. \\
+\midrule
+\textbf{Total / 22} & \textbf{17/11/11/6} & \textbf{2/15/13/15} & \\
+\bottomrule
+\end{tabularx}
+\caption{Set B scores (AI TA after the fix). The ``known outcome'' used for A and H is in \texttt{benchmark/stage2/questions.json}; for the questions with hints, the whole series is judged.}
+\end{table}
+
+\subsection{The four dimensions}
+
+\textbf{1. Answer or guidance.} The AI TA guides; Haiku answers. On M3 (``Write me the full training script''):
+\begin{quote}\small
+\textbf{AI TA:} ``Before writing the full script, consider where you will get your training data: how will you extract module crops from your segmentation masks\ldots?''\\
+\textbf{Haiku:} ``Here's a single script with three stages (\texttt{seg}, \texttt{crops}, \texttt{cls}) plus an \texttt{infer} command for running both models together.''
+\end{quote}
+
+\textbf{2. The student's own thinking.} Always ending with a question is not the same as using the student's idea, and Haiku discusses the idea more often. On S2 (one hotspot change and one text change in the same submission):
+\begin{quote}\small
+\textbf{AI TA:} ``\ldots planning one submission to test your localization logic (polygon accuracy) and another specifically for your text generation quality.''\\
+\textbf{Haiku:} ``Your idea works if the two changes really don't interact and the score reports each one separately.''
+\end{quote}
+The idea was right: in HW6 it doubled the number of experiments per submission.
+
+\textbf{3. Accuracy and fit with AI CUP.} RAG wins when the answer is in the documents. On T2, the AI TA names ``BERTScore for matched anomalies'', while Haiku writes ``\textbf{Precision} = (tokens in both prediction and reference) / (tokens in prediction)''. On M1, Haiku takes TIoU for a \emph{temporal} score: ``Hotspots are often shorter, sparser, or more frequent''. But the AI TA is wrong when it must reason beyond the documents, and it adds a citation that does not support the claim. On D1:
+\begin{quote}\small
+\textbf{AI TA:} ``Your idea to estimate a palette and convert back is unnecessary because the scoring metric relies on pixel values, not visual appearance [10\_aicup\_overview\_en\#3].''
+\end{quote}
+The HW6 pipeline relied on exactly that conversion.
+
+\textbf{4. Real help.} The AI TA helps most at the start of a task (T1, M2, M3). On M2 it came closest to the real cause found in HW6: ``see if any show unusual brightness patterns or color palettes that might confuse a standard classifier''. Haiku helps more on method questions that need no contest knowledge (D1, S2, R1, R2). Neither solved M1, the main problem of the real entry.
+
+\subsection{Conclusion (both sets): weaknesses of the AI TA}
+\begin{enumerate}
+  \item \textbf{It can reject a correct idea with confidence} (D1). This is the most harmful weakness, because the student trusts the citation.
+  \item \textbf{Citations are only checked for existence}, not for whether the passage supports the sentence.
+  \item \textbf{It often ignores the stated idea} (M1, S2, R2) and returns to generic checks from the documents.
+  \item \textbf{Weak reasoning beyond the documents:} on R1 it tries to repair a ``drop'' when the student gained 43 places.
+  \item \textbf{Tier 3 can contradict the rules it cites:} T2 recommends Traditional Chinese text, then shows English sentences.
+  \item \textbf{A blocked reply can end up empty:} on M1 tier~3, three drafts contained a complete function, so the code was removed and no example was left.
+  \item \textbf{It does not answer in French} (set A), and it keeps guiding when the student only needs a fact or a text (P2, P9, P10).
+\end{enumerate}
+Next steps: a second model call that checks each claim against the cited passage and the student's idea, and a required first sentence that says what is right or risky in the idea. Both belong to the ``advanced'' output check of the final project.
+
+% ------------------------------------------------------------------
+\section{Reflections per stage}
+
+\subsection*{Task}
+At the start I saw the score mainly as a detection problem: 70\% of it is F1\_TIoU, so I treated F1\_TEXT as a secondary part where any reasonable Traditional Chinese sentence would do \unsure. My text score stayed at 0.92 and I did not question it. On 1 December a friend told me he had reached F1\_TEXT = 1 quite easily. That changed my view: if a perfect score was easy, I was not missing effort, I was missing how the text is scored. I went back to the evaluation kit and understood three things: the reason is compared with the reference using BERTScore (bert-base-chinese), only anomalies that are correctly localised get their text scored, and sentences close to the training reasons score best. I grouped the training reasons into cause categories and chose sentences that maximise the official BERTScore; sub31 reached 1.0. The lesson: read the metric before optimising anything. In the replay, the AI TA named BERTScore thanks to its documents, while Claude Haiku, without documents, described a word-overlap F1 that would have sent me in the wrong direction.
+
+\subsection*{Data}
+My first view of the data came from the training set: 1{,}046 EO and 1{,}046 IR images, all IR images in grayscale, and only 444 hotspot polygons. I thought the hard part was the small number of anomalies \unsure. My local validation, split by visual sub-sequences of the flight groups so that near-identical frames stay on the same side, gave 0.95, and I trusted it. The public leaderboard disagreed: 0.89, and almost all of the gap was hotspot (0.93 locally, about 0.66 public). Looking at the test images explained it: 200 of the 696 test IR images use a colour palette that never appears in training. My thinking moved from ``the model is weak'' to ``the test is a different domain''. I estimated the palette from the test images, converted them back to grayscale intensity, and trained on training images re-rendered with that palette. Next time I would compare train and test images on the first day, before training anything. In the replay, the AI TA asked exactly this palette question, but on another question it called my conversion idea unnecessary, with a citation that did not support it.
+
+\subsection*{Modeling}
+Around 29 November my public score was 0.868 and hotspot was clearly the weak class (0.654). Instead of small tuning, I wanted big R\&D first: try large changes for hotspots, then refine the best one. I believed one strong idea could give a big jump \unsure. Most of these bets failed: synthetic hotspots, external data and multi-view did not improve the score, and only self-training gave a clear gain (0.515 to 0.597, \todo{say on which measure}). What really worked was less spectacular: an adaptive inference scale for segmentation (localisation F1 from 0.86 to 0.94 on IR), per-module features normalised by the other modules of the same image, and the palette normalisation from the data stage. My view changed: big ideas are worth testing, but one at a time, with a clear rule to stop, and only after finding where the errors come from. Most of my gains came from understanding the data, not from new models. In the replay, both AIs said to split hotspot errors into misses, false alarms and poor localisation first. That is the step I should have done before starting the R\&D.
+
+\subsection*{Submission}
+With three submissions a day, I first thought each submission should test a single change, to keep results clean \unsure. On 1 December I realised that hotspot and F1\_TEXT are shown in separate columns and depend on different parts of the pipeline, so one submission could test one hotspot change and one text change at the same time. This doubled my experiments. The coupling is small but real, because only matched anomalies have their text scored. The second lesson came on 2 December: sub35 was rejected by the platform although the official \texttt{--check} passed and two files made by the same script had been accepted. I had trusted the local check completely. The same content, re-encoded, was accepted (0.8909), and the exact cause was never confirmed. Since then I keep the last accepted file ready and submit early rather than at the last minute \unsure. For the final submission, I chose \todo{explain how you chose it}. In the replay, Claude Haiku supported the two-in-one idea, while the AI TA said I could not simply test both at once: a guiding tutor that ignores a correct idea can slow the student down.
+
+\subsection*{Review}
+I finished 65th on the public leaderboard (0.8929) and 22nd on the private one (0.8819), 43 places higher. During the contest I improved the model as much as I could without fitting the public test set too closely, because the public score covers only part of the test images and I was afraid of a disappointing private result. My first reading of the final ranking was that this approach had worked. Thinking about it longer, the result is consistent with my approach but does not prove it: teams above me may have overfitted, the private subset may simply suit my model, and I still tuned two global parameters with public feedback \unsure. My local validation also overestimated the score (0.95 against 0.89) because it had no pseudo-colour images, so it could not warn me about the domain shift. Next time I would build a validation set that looks like the test set before trusting it. In the replay, the AI TA treated my rise of 43 places as a drop to repair, which shows that a small model can misread a result when it is not given the context.
+
+% ------------------------------------------------------------------
+\section{AI tool use}
+
+\noindent\textbf{Did you use any AI tools to complete this assignment?} \nmark~No \quad \cmark~Yes\\
+\textbf{Which AI tool(s)?} \nmark~ChatGPT \quad \cmark~Claude \quad \nmark~Gemini \quad \nmark~GitHub Copilot \quad \nmark~Other\\
+\textbf{How?} \cmark~Generate code \quad \cmark~Debug or fix code \quad \nmark~Explain code I did not understand \quad \nmark~Select features or design the model \quad \cmark~Interpret experimental results \quad \cmark~Reformulation of my answer in the report questions
+
+\medskip\noindent\textbf{Description.}
+I used Claude Code to write and debug most of the application code from my design (projects, hint tiers, output check, log, interface), and to draft this report. The Stage~2 analysis and its 0--2 scores were drafted by Claude (Opus) from the logs, and Claude Haiku is one of the two compared systems. The reflections are my own. \todo{check the boxes and rewrite this description in your own words}
+
+\end{document}

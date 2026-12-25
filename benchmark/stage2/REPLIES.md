@@ -1,6 +1,6 @@
 # Full replies: AI TA (Qwen) and Claude Haiku
 
-Automated replay, see REPORT.md (Stage 2).
+Automated replay, see report/report.pdf (Stage 2).
 
 ## T1 · 1. Task
 
