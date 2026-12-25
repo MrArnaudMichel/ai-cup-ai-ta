@@ -15,7 +15,7 @@ question ─► RAG on the project's documents ─► hint tier ─► local mod
 | **Projects** | Like Claude projects: each one has its instructions, work stages, example dialogues, documents and chats. Start blank or from a template; delete one from its card or page menu (its logs are kept). A chat can also have no project: a general tutor without documents. |
 | **RAG** | Add Markdown, text or PDF documents to a project; answers cite the passages they use, e.g. `[course_rules#3]`. |
 | **Tiered hints** | *More hints* goes from a direction (tier 1, no specifics) to a specific hint (tier 2, one concrete technique, no code) to a short example of ≤ 10 lines (tier 3); *New question* resets. The tier can also be picked at the top of the chat, and the **Tiered hints** toggle switches the system off: plain, complete answers (explanations, code), with only the citation check. |
-| **Output check** | Every reply is checked before display: too many code lines for the tier, a complete function or class, or a citation of a passage that was not retrieved → the model must answer again as a hint (2 retries), then the code is removed. |
+| **Output check** | Every reply is checked before display: too many code lines for the tier, a complete function or class, a copy of an earlier hint, or a citation of a passage that was not retrieved → the model must answer again as a hint (2 retries), then the code is removed. |
 | **Logs** | One append-only JSONL log per chat with time, stage, tier, sources and check results; a SHA-256 hash chain makes any edit detectable. |
 | **Benchmark** | Runs a template's question set and writes a sheet to compare with GPT / Claude. |
 
@@ -39,8 +39,8 @@ The interface follows Claude's:
 - **Projects** page: one card per project. Open a card to see its chats and, on the right, its instructions, documents
   and stages (**Edit** changes them). Type in the box at the bottom to start a chat in that project.
 - **Chat** page: *New chat* is just a chat, without a project. To chat inside a project, open the project and use its
-  *New chat* button or its input box; the breadcrumb then shows *Project / Chat*. Pick the stage you are
-  working on, write **your idea first** in the bar above the input, then ask. Still stuck? **More hints**.
+  *New chat* button or its input box; the breadcrumb then shows *Project / Chat*. In a project chat, pick the **Stage** you are
+  working on next to the hint tier (saved in every log record), write **your idea first** in the bar above the input, then ask. Still stuck? **More hints**.
   Under each reply: tier, model, latency, output-check result and sources. **Log** verifies and downloads the chat's log.
 
 Verify a log from the command line:
@@ -75,6 +75,15 @@ uv run python benchmark.py --tiers 1 2 3 --only Q05 Q06
 Results go to `benchmark/results/<run>.jsonl` and `<run>.md`. The `.md` sheet has empty GPT / Claude sections and a
 4-dimension score table (guidance, own thinking, accuracy, real help).
 
+`compare.py` asks the AI TA and Claude Haiku (through the `claude` CLI) the same questions (11 prepared from a finished AI CUP entry, and 10 of the student's own),
+at temperature 0.1. Questions and hash-chained logs are in `benchmark/stage2/`; the analysis is Stage 2 of `REPORT.md`:
+
+```bash
+uv run python compare.py --run tutor_v3             # a new AI TA run; finished questions are skipped on a rerun
+uv run python compare.py --questions questions_own --run tutor_own --haiku-run haiku_own  # the student's own questions
+uv run python compare.py --only tutor --num-gpu 1   # when another program uses the GPU
+```
+
 ## Project layout
 
 ```
@@ -93,6 +102,7 @@ tutor/              everything that does not need Streamlit
   llm.py, config.py   Ollama client; paths and URLs (env: TUTOR_DATA_DIR, TUTOR_LOG_DIR, OLLAMA_HOST)
 templates/          project templates (AI CUP 2026)
 benchmark.py        benchmark runner
+compare.py          AI TA and Claude Haiku on the same questions
 tests/              unit tests and UI tests (AppTest, fake model: no Ollama needed)
 data/               your projects and chats (git-ignored)
 logs/               conversation logs
@@ -101,7 +111,7 @@ logs/               conversation logs
 ## Development
 
 ```bash
-uv run pytest            # 52 tests, no Ollama needed
+uv run pytest            # 64 tests, no Ollama needed
 uv run ruff check .      # lint
 uv run ruff format .     # format
 uv run ty check          # types
