@@ -13,3 +13,18 @@ report/*.out
 report/*.fls
 report/*.fdb_latexmk
 report/*.synctex.gz
+# LaTeX output folder of the IDE (report/report.pdf is the kept copy)
+/out/
+# Demo video: only the scripts and texts are kept; media, models and renders are regenerated or too large
+video/.venv/
+video/models/
+video/raw/
+video/screen/
+video/work/
+video/out/
+video/cards/
+video/fonts/
+video/dl/
+video/probe/
+video/demo_data/
+video/*.log

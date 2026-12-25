@@ -1,0 +1,31 @@
+This is my guided AI TA. It runs locally with Qwen 3.5 9B through Ollama, and the interface is Streamlit.
+I built it as a general AI TA: it works for any course or project, and I tested it on AI CUP 2026.
+Its goal is that the student does the thinking: it asks for my idea first, gives one hint at a time, and never gives the full solution.
+A new chat has no project, like in Claude. With tiered hints switched off, it is a plain assistant that simply explains.
+The log still records that this turn was in plain mode. For graded work, I keep tiered hints on, which is the guided tutor.
+The subject comes from a project. Any project can have its own instructions, example dialogues and documents.
+AI CUP is a template: it adds the task instructions, four example dialogues, and three documents for RAG:
+the official evaluation kit, the dataset supplement, and an English summary I wrote, because English questions cannot match Chinese text with TF-IDF.
+Documents are split by Markdown heading, and each question retrieves the four closest passages.
+I always write my own idea before asking, and it is saved in the log.
+For a rules question, the tutor answers directly: guiding is for solving problems, not for hiding the rules.
+It cites the passages it used: the reason must be in Traditional Chinese, and it is scored with BERTScore.
+If it cites a passage that was not retrieved, the code blocks the reply.
+Hints go one tier at a time. Tier 1 only gives a direction: where to look, no technique and no code.
+If I'm still stuck, I click More hints. The tier is counted by code, and each tier adds its own fixed instruction to the prompt.
+Tier 2 names one concrete technique. Tier 3 gives a short example, ten lines of code at most, never the whole solution.
+I cannot jump straight to tier 3: the selector only shows me where I am. At tier 3 the button is disabled, and New question goes back to tier 1.
+For testing purposes, debug mode lets me pick any tier directly. It's on by default when I develop, and can be off by default with one environment variable.
+Every log record says whether debug mode was on, so a jump between tiers is always visible.
+Local models don't always obey the prompt, so the code checks every reply before I see it.
+A reply is blocked if it has more than ten lines of code, a complete function or class, long code outside a code block, a copy of an earlier hint, or an invented citation.
+Code stays hidden while the reply streams. When blocked, the draft and the reason go back to Qwen to rewrite it as a hint, up to two times. After that, the code is removed.
+Here Qwen obeyed, so nothing was blocked. In this log from my tests, you can see a blocked draft, the reason, and the rewritten reply.
+There is no stage picker in the chat. The AI TA is meant for any kind of project, and the five AI CUP stages do not fit every project.
+The project and the chat show what the work is about, and each problem starts with New question.
+Every turn is saved automatically, one JSON line per turn: the time, the project, the tier, whether debug mode was on or off, my idea, the question, the reply and the output-check result.
+The file is only opened in append mode, and each line holds the hash of the previous one.
+If I edit one line in a copy, the verification fails. Deleting a chat in the app never deletes its log.
+To sum up: a general AI TA, tested on AI CUP. The prompt and four example dialogues set the guiding behaviour, RAG brings the official rules,
+hints go up one tier at a time, the output check blocks full solutions, and the log records everything and cannot be edited.
+The limits I found, like wrong answers when the tutor reasons beyond its documents, are in my report.

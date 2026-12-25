@@ -84,7 +84,14 @@ def tier_reminder(tier: int, follows_hint: bool) -> str:
     if tier == TIERS_OFF:
         return ""
     new = "Give a new hint that goes further than your previous hint; do not repeat it. " if follows_hint else ""
-    return new + tier_instruction(tier)
+    return new + tier_instruction(tier) + RULES_EXCEPTION
+
+
+# Next to the tier instruction, rule 5 of GUIDING_RULES is otherwise lost: small models then hint at the rules too.
+RULES_EXCEPTION = (
+    " Exception: if the question asks for a fact about the project's rules, format, metric or deadlines, "
+    "answer it directly and completely, with a citation."
+)
 
 
 MORE_HINT_MESSAGE = "I'm still stuck on the same problem. Can you give me the next hint?"
